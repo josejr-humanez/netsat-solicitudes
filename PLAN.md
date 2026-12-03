@@ -51,11 +51,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** solicitante decide → 403; segunda decisión → 409 sin historial duplicado.
 
-## Fase 6 — Pruebas automatizadas
-- [ ] Crear y aprobar; rechazar con justificación y conservar historial
-- [ ] Monto inválido; rechazo sin justificación; sin identidad válida
-- [ ] Solicitante no aprueba; aislamiento entre empresas (alterando id y X-Company-Id)
-- [ ] Segunda decisión rechazada; persistencia al reiniciar (manual, documentada)
+## Fase 6 — Pruebas automatizadas ✅
+- [x] Crear y aprobar; rechazar con justificación y conservar historial
+- [x] Monto inválido; rechazo sin justificación; sin identidad válida
+- [x] Solicitante no aprueba; aislamiento entre empresas (alterando id y X-Company-Id)
+- [x] Segunda decisión rechazada; persistencia al reiniciar (automatizada en `TestPersistenciaAlReiniciar`; pasos manuales irán en el README)
 
 **Verificación:** `go test ./...` en verde.
 

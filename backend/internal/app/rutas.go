@@ -1,6 +1,10 @@
-package main
+// Package app arma la aplicación HTTP completa: crea las capas de cada módulo
+// y define qué función atiende cada URL. La usan main.go y las pruebas, así
+// las pruebas ejercitan exactamente las mismas rutas y middlewares que el servidor.
+package app
 
 import (
+	"database/sql"
 	"net/http"
 
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/auth"
@@ -8,8 +12,8 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
-// construirRutas define qué función atiende cada URL y envuelve todo con
-// el middleware de registro (request_id + una línea de log por petición).
+// NuevoHandler arma la aplicación sobre una base de datos ya abierta y
+// envuelve todo con el middleware de registro (request_id + una línea de log).
 //
 // Cada ruta se registra dos veces:
 //   - "GET /health" -> el handler real.
@@ -17,7 +21,12 @@ import (
 //     así que solo atiende los DEMÁS métodos: responde 405 en JSON.
 //
 // Y "/" atiende cualquier ruta que no exista: responde 404 en JSON.
-func construirRutas(servicioAuth *auth.Servicio, handlerSolicitudes *solicitudes.Handler) http.Handler {
+func NuevoHandler(conexion *sql.DB) http.Handler {
+	// Cada módulo se arma por capas: handler (HTTP) -> servicio (reglas) -> repositorio (SQL).
+	servicioAuth := auth.NuevoServicio(auth.NuevoRepositorio(conexion))
+	handlerSolicitudes := solicitudes.NuevoHandler(
+		solicitudes.NuevoServicio(solicitudes.NuevoRepositorio(conexion)))
+
 	mux := http.NewServeMux()
 
 	// protegida exige un token válido antes de llegar al handler.
