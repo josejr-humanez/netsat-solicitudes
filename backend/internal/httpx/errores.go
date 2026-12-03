@@ -11,6 +11,8 @@ import (
 // Códigos de error que recibe el cliente. Son textos fijos para que el
 // frontend reaccione según el código, sin depender del mensaje.
 const (
+	CodigoPeticionInvalida  = "BAD_REQUEST"        // 400: JSON mal formado o tipo de dato incorrecto
+	CodigoValidacion        = "VALIDATION_ERROR"   // 422: JSON correcto pero rompe una regla de negocio
 	CodigoNoAutenticado     = "UNAUTHORIZED"       // 401
 	CodigoProhibido         = "FORBIDDEN"          // 403
 	CodigoNoEncontrado      = "NOT_FOUND"          // 404

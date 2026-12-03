@@ -14,6 +14,7 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/auth"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/config"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/db"
+	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
 func main() {
@@ -56,9 +57,13 @@ func ejecutar() error {
 	}
 	slog.Info("tokens de demo registrados", "usuarios", len(cfg.Tokens))
 
+	// Solicitudes, armadas por capas: handler (HTTP) -> servicio (reglas) -> repositorio (SQL).
+	handlerSolicitudes := solicitudes.NuevoHandler(
+		solicitudes.NuevoServicio(solicitudes.NuevoRepositorio(conexion)))
+
 	servidor := &http.Server{
 		Addr:    ":" + cfg.Puerto,
-		Handler: construirRutas(servicioAuth),
+		Handler: construirRutas(servicioAuth, handlerSolicitudes),
 		// Tiempo máximo para leer los encabezados: protege contra clientes
 		// que abren conexiones y envían datos muy lento (ataque Slowloris).
 		ReadHeaderTimeout: 5 * time.Second,

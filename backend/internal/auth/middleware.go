@@ -53,6 +53,26 @@ func MiddlewareIdentidad(servicio *Servicio, siguiente http.Handler) http.Handle
 	})
 }
 
+// RequiereRol deja pasar solo a usuarios con el rol indicado; a los demás les
+// responde 403. Va DESPUÉS de MiddlewareIdentidad, que es quien pone al usuario
+// en el contexto. Es el único lugar del backend donde se valida el rol.
+func RequiereRol(rol string, siguiente http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		usuario, ok := UsuarioDesde(r.Context())
+		if !ok {
+			// Solo pasa si la ruta se registró sin el middleware de identidad.
+			httpx.ErrorInterno(w, r, errors.New("RequiereRol sin middleware de identidad"))
+			return
+		}
+		if usuario.Rol != rol {
+			httpx.EscribirError(w, r, http.StatusForbidden, httpx.CodigoProhibido,
+				"esta acción requiere el rol "+rol)
+			return
+		}
+		siguiente.ServeHTTP(w, r)
+	})
+}
+
 // extraerTokenBearer separa "Bearer <token>". La palabra Bearer no distingue
 // mayúsculas (así lo define el estándar HTTP); el token sí.
 func extraerTokenBearer(encabezado string) (string, bool) {

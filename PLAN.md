@@ -35,11 +35,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** sin token → 401; token inválido → 401; `X-Company-Id` ajeno → 403.
 
-## Fase 4 — Crear y listar
-- [ ] `POST /solicitudes` (solo solicitante): validaciones de título, descripción y monto
-- [ ] `GET /solicitudes`: filtro `estado`, `limit` (por defecto 20, máx. 100), `offset`
-- [ ] Todo filtrado por `empresa_id` del usuario autenticado
-- [ ] Evento CREADA en el historial al crear
+## Fase 4 — Crear y listar ✅
+- [x] `POST /solicitudes` (solo solicitante): validaciones de título, descripción y monto
+- [x] `GET /solicitudes`: filtro `estado`, `limit` (por defecto 20, máx. 100), `offset`
+- [x] Todo filtrado por `empresa_id` del usuario autenticado
+- [x] Evento CREADA en el historial al crear
 
 **Verificación:** crear devuelve 201; monto 0 → 422; aprobador intenta crear → 403; Brisa no ve las de Alba.
 

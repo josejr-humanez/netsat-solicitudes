@@ -5,6 +5,7 @@ import (
 
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/auth"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/httpx"
+	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
 // construirRutas define qué función atiende cada URL y envuelve todo con
@@ -16,12 +17,16 @@ import (
 //     así que solo atiende los DEMÁS métodos: responde 405 en JSON.
 //
 // Y "/" atiende cualquier ruta que no exista: responde 404 en JSON.
-func construirRutas(servicioAuth *auth.Servicio) http.Handler {
+func construirRutas(servicioAuth *auth.Servicio, handlerSolicitudes *solicitudes.Handler) http.Handler {
 	mux := http.NewServeMux()
 
 	// protegida exige un token válido antes de llegar al handler.
-	protegida := func(manejador http.HandlerFunc) http.Handler {
+	protegida := func(manejador http.Handler) http.Handler {
 		return auth.MiddlewareIdentidad(servicioAuth, manejador)
+	}
+	// soloRol exige token válido Y el rol indicado, en ese orden.
+	soloRol := func(rol string, manejador http.HandlerFunc) http.Handler {
+		return protegida(auth.RequiereRol(rol, manejador))
 	}
 
 	// Pública: no requiere token.
@@ -29,8 +34,12 @@ func construirRutas(servicioAuth *auth.Servicio) http.Handler {
 	mux.HandleFunc("/health", httpx.MetodoNoPermitido("GET, HEAD"))
 
 	// Protegidas: requieren Authorization: Bearer <token>.
-	mux.Handle("GET /yo", protegida(auth.ManejarYo))
+	mux.Handle("GET /yo", protegida(http.HandlerFunc(auth.ManejarYo)))
 	mux.HandleFunc("/yo", httpx.MetodoNoPermitido("GET, HEAD"))
+
+	mux.Handle("POST /solicitudes", soloRol(auth.RolSolicitante, handlerSolicitudes.Crear))
+	mux.Handle("GET /solicitudes", protegida(http.HandlerFunc(handlerSolicitudes.Listar)))
+	mux.HandleFunc("/solicitudes", httpx.MetodoNoPermitido("GET, HEAD, POST"))
 
 	// Cualquier otra ruta.
 	mux.HandleFunc("/", httpx.NoEncontrado)
