@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/auth"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/config"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/db"
 )
@@ -29,7 +30,14 @@ func main() {
 // ejecutar arranca el servidor y bloquea hasta que se detiene.
 // Devuelve un error en lugar de llamar a os.Exit para que los defer se ejecuten.
 func ejecutar() error {
-	cfg := config.Cargar()
+	// Las variables del archivo .env pasan al entorno antes de leer la configuración.
+	if err := config.CargarArchivoEnv(".env"); err != nil {
+		return err
+	}
+	cfg, err := config.Cargar()
+	if err != nil {
+		return err
+	}
 
 	// La base de datos se abre ANTES de arrancar el servidor: si falla,
 	// no tiene sentido aceptar peticiones. El defer la cierra al salir de
@@ -41,14 +49,16 @@ func ejecutar() error {
 	defer conexion.Close()
 	slog.Info("base de datos lista", "ruta", cfg.RutaBD)
 
-	// Rutas. El patrón "GET /health" (Go 1.22+) solo acepta GET (y HEAD);
-	// otro método recibe 405 Method Not Allowed automáticamente.
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", manejarSalud)
+	// Identidad: se guarda en la BD el hash de cada token de demo (nunca el token).
+	servicioAuth := auth.NuevoServicio(auth.NuevoRepositorio(conexion))
+	if err := servicioAuth.RegistrarTokens(context.Background(), cfg.Tokens); err != nil {
+		return fmt.Errorf("registrar tokens de demo: %w", err)
+	}
+	slog.Info("tokens de demo registrados", "usuarios", len(cfg.Tokens))
 
 	servidor := &http.Server{
 		Addr:    ":" + cfg.Puerto,
-		Handler: mux,
+		Handler: construirRutas(servicioAuth),
 		// Tiempo máximo para leer los encabezados: protege contra clientes
 		// que abren conexiones y envían datos muy lento (ataque Slowloris).
 		ReadHeaderTimeout: 5 * time.Second,
@@ -96,11 +106,4 @@ func ejecutar() error {
 
 	slog.Info("servidor detenido")
 	return nil
-}
-
-// manejarSalud responde si el proceso está vivo. No toca la base de datos.
-func manejarSalud(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"status":"ok"}`))
 }

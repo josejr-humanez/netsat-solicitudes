@@ -27,11 +27,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** al arrancar se crea `data/solicitudes.db`; reiniciar no duplica datos.
 
-## Fase 3 — Identidad y errores
-- [ ] `.env.example` con los 4 tokens demo; los tokens se guardan como hash SHA-256
-- [ ] Middleware de identidad: `Authorization: Bearer` → usuario, empresa y rol en el contexto
-- [ ] Validación de `X-Company-Id` (si llega y no coincide → 403)
-- [ ] `internal/httpx`: formato único de error, `request_id`, log sin datos sensibles
+## Fase 3 — Identidad y errores ✅
+- [x] `.env.example` con los 4 tokens demo; los tokens se guardan como hash SHA-256
+- [x] Middleware de identidad: `Authorization: Bearer` → usuario, empresa y rol en el contexto
+- [x] Validación de `X-Company-Id` (si llega y no coincide → 403)
+- [x] `internal/httpx`: formato único de error, `request_id`, log sin datos sensibles
 
 **Verificación:** sin token → 401; token inválido → 401; `X-Company-Id` ajeno → 403.
 
