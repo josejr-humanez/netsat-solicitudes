@@ -11,11 +11,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 - [x] CLAUDE.md con contexto y reglas para Claude Code
 - [ ] Enviar la nota inicial a NetSat
 
-## Fase 1 — Esqueleto del servidor
-- [ ] Módulo Go en `backend/`
-- [ ] `internal/config`: PORT y DB_PATH desde entorno, con valores por defecto
-- [ ] `cmd/api/main.go`: servidor `net/http` con timeouts y apagado ordenado
-- [ ] `GET /health` → `{"status":"ok"}`
+## Fase 1 — Esqueleto del servidor ✅
+- [x] Módulo Go en `backend/`
+- [x] `internal/config`: PORT y DB_PATH desde entorno, con valores por defecto
+- [x] `cmd/api/main.go`: servidor `net/http` con timeouts y apagado ordenado
+- [x] `GET /health` → `{"status":"ok"}`
 
 **Verificación:** `curl.exe http://localhost:8080/health` responde 200; `POST /health` responde 405.
 
