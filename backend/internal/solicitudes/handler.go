@@ -37,7 +37,46 @@ func (h *Handler) Crear(w http.ResponseWriter, r *http.Request) {
 		responderError(w, r, err)
 		return
 	}
+	// Location indica dónde consultar el recurso recién creado (convención REST).
+	w.Header().Set("Location", "/solicitudes/"+solicitud.ID)
 	httpx.EscribirJSON(w, http.StatusCreated, solicitud)
+}
+
+// Obtener atiende GET /solicitudes/{id} (ambos roles): solicitud + historial.
+func (h *Handler) Obtener(w http.ResponseWriter, r *http.Request) {
+	usuario, ok := usuarioAutenticado(w, r)
+	if !ok {
+		return
+	}
+
+	// r.PathValue lee el {id} de la ruta (Go 1.22+).
+	detalle, err := h.servicio.Obtener(r.Context(), usuario, r.PathValue("id"))
+	if err != nil {
+		responderError(w, r, err)
+		return
+	}
+	httpx.EscribirJSON(w, http.StatusOK, detalle)
+}
+
+// Decidir atiende POST /solicitudes/{id}/decision (solo APROBADOR; lo valida el middleware de rol).
+func (h *Handler) Decidir(w http.ResponseWriter, r *http.Request) {
+	usuario, ok := usuarioAutenticado(w, r)
+	if !ok {
+		return
+	}
+
+	var datos DatosDecision
+	if err := httpx.LeerJSON(w, r, &datos); err != nil {
+		httpx.EscribirError(w, r, http.StatusBadRequest, httpx.CodigoPeticionInvalida, err.Error())
+		return
+	}
+
+	detalle, err := h.servicio.Decidir(r.Context(), usuario, r.PathValue("id"), datos)
+	if err != nil {
+		responderError(w, r, err)
+		return
+	}
+	httpx.EscribirJSON(w, http.StatusOK, detalle)
 }
 
 // Listar atiende GET /solicitudes?estado=&limit=&offset= (ambos roles).
@@ -85,8 +124,17 @@ func usuarioAutenticado(w http.ResponseWriter, r *http.Request) (auth.Usuario, b
 // responderError convierte un error del servicio en la respuesta HTTP adecuada.
 func responderError(w http.ResponseWriter, r *http.Request, err error) {
 	var errValidacion *ErrorValidacion
-	if errors.As(err, &errValidacion) {
+	switch {
+	case errors.As(err, &errValidacion):
 		httpx.EscribirError(w, r, http.StatusUnprocessableEntity, httpx.CodigoValidacion, errValidacion.Error())
+		return
+	case errors.Is(err, ErrNoEncontrada):
+		// Mismo mensaje si no existe o si es de otra empresa: no se revela nada.
+		httpx.EscribirError(w, r, http.StatusNotFound, httpx.CodigoNoEncontrado, "la solicitud no existe")
+		return
+	case errors.Is(err, ErrYaDecidida):
+		httpx.EscribirError(w, r, http.StatusConflict, httpx.CodigoConflicto,
+			"la solicitud ya fue decidida; solo se puede decidir una solicitud PENDIENTE")
 		return
 	}
 	// Cualquier otro error es inesperado: detalle al log, mensaje genérico al cliente.

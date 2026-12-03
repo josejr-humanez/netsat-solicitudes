@@ -1,10 +1,13 @@
-// Package solicitudes contiene el dominio principal: crear, listar y
-// (en la Fase 5) decidir solicitudes de compra.
+// Package solicitudes contiene el dominio principal: crear, listar, ver
+// y decidir (aprobar o rechazar) solicitudes de compra.
 //
 // Capas: handler.go (HTTP) -> servicio.go (reglas) -> repositorio.go (SQL).
 package solicitudes
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 // Estados posibles de una solicitud.
 const (
@@ -15,7 +18,24 @@ const (
 
 // Eventos que se registran en el historial.
 const (
-	EventoCreada = "CREADA"
+	EventoCreada    = "CREADA"
+	EventoAprobada  = "APROBADA"
+	EventoRechazada = "RECHAZADA"
+)
+
+// Decisiones que puede tomar un aprobador.
+const (
+	DecisionAprobar  = "APROBAR"
+	DecisionRechazar = "RECHAZAR"
+)
+
+// Errores del dominio. El handler los convierte en 404 y 409.
+var (
+	// ErrNoEncontrada: no existe O es de otra empresa. A propósito no se
+	// distinguen, para no revelar que existe un id de otra empresa.
+	ErrNoEncontrada = errors.New("solicitud no encontrada")
+	// ErrYaDecidida: la solicitud ya no está PENDIENTE.
+	ErrYaDecidida = errors.New("la solicitud ya fue decidida")
 )
 
 // Límites de las reglas de negocio.
@@ -25,6 +45,9 @@ const (
 	DescripcionMin = 1
 	DescripcionMax = 2000
 	MontoMaximo    = 1_000_000_000 // pesos colombianos
+
+	JustificacionMin = 5
+	JustificacionMax = 500
 
 	LimitePorDefecto = 20
 	LimiteMaximo     = 100
@@ -53,6 +76,39 @@ type DatosNuevaSolicitud struct {
 	Titulo      string `json:"titulo"`
 	Descripcion string `json:"descripcion"`
 	Monto       int64  `json:"monto"`
+}
+
+// DatosDecision son los campos que envía el aprobador al decidir.
+type DatosDecision struct {
+	Decision      string `json:"decision"`      // APROBAR o RECHAZAR
+	Justificacion string `json:"justificacion"` // obligatoria al rechazar
+}
+
+// Evento es una fila del historial de una solicitud.
+type Evento struct {
+	Evento        string  `json:"evento"`
+	UsuarioID     string  `json:"usuario_id"`
+	Justificacion *string `json:"justificacion,omitempty"` // puntero: puede no existir (NULL)
+	CreadoEn      string  `json:"creado_en"`
+}
+
+// DetalleSolicitud es una solicitud con su historial completo.
+// Solicitud va "embebida": sus campos salen al mismo nivel en el JSON.
+type DetalleSolicitud struct {
+	Solicitud
+	Historial []Evento `json:"historial"`
+}
+
+// decision es lo que el servicio le pide guardar al repositorio. Es privada:
+// solo se usa dentro de este paquete, entre servicio y repositorio.
+type decision struct {
+	solicitudID   string
+	empresaID     string
+	usuarioID     string
+	nuevoEstado   string
+	evento        string
+	justificacion *string
+	fecha         string
 }
 
 // Filtro son las opciones del listado.

@@ -43,11 +43,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** crear devuelve 201; monto 0 → 422; aprobador intenta crear → 403; Brisa no ve las de Alba.
 
-## Fase 5 — Detalle y decisión
-- [ ] `GET /solicitudes/{id}` con historial; de otra empresa → 404
-- [ ] `POST /solicitudes/{id}/decision` (solo aprobador): APROBAR o RECHAZAR
-- [ ] Rechazo exige justificación (5–500)
-- [ ] UPDATE condicional + historial en una transacción; ya decidida → 409
+## Fase 5 — Detalle y decisión ✅
+- [x] `GET /solicitudes/{id}` con historial; de otra empresa → 404
+- [x] `POST /solicitudes/{id}/decision` (solo aprobador): APROBAR o RECHAZAR
+- [x] Rechazo exige justificación (5–500)
+- [x] UPDATE condicional + historial en una transacción; ya decidida → 409
 
 **Verificación:** solicitante decide → 403; segunda decisión → 409 sin historial duplicado.
 

@@ -41,6 +41,13 @@ func construirRutas(servicioAuth *auth.Servicio, handlerSolicitudes *solicitudes
 	mux.Handle("GET /solicitudes", protegida(http.HandlerFunc(handlerSolicitudes.Listar)))
 	mux.HandleFunc("/solicitudes", httpx.MetodoNoPermitido("GET, HEAD, POST"))
 
+	// {id} es un comodín: el handler lo lee con r.PathValue("id").
+	mux.Handle("GET /solicitudes/{id}", protegida(http.HandlerFunc(handlerSolicitudes.Obtener)))
+	mux.HandleFunc("/solicitudes/{id}", httpx.MetodoNoPermitido("GET, HEAD"))
+
+	mux.Handle("POST /solicitudes/{id}/decision", soloRol(auth.RolAprobador, handlerSolicitudes.Decidir))
+	mux.HandleFunc("/solicitudes/{id}/decision", httpx.MetodoNoPermitido("POST"))
+
 	// Cualquier otra ruta.
 	mux.HandleFunc("/", httpx.NoEncontrado)
 

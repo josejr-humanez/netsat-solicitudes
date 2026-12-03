@@ -17,6 +17,7 @@ const (
 	CodigoProhibido         = "FORBIDDEN"          // 403
 	CodigoNoEncontrado      = "NOT_FOUND"          // 404
 	CodigoMetodoNoPermitido = "METHOD_NOT_ALLOWED" // 405
+	CodigoConflicto         = "CONFLICT"           // 409: transición de estado inválida
 	CodigoErrorInterno      = "INTERNAL_ERROR"     // 500
 )
 

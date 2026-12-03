@@ -93,3 +93,57 @@ func (s *Servicio) Listar(ctx context.Context, usuario auth.Usuario, filtro Filt
 func estadoValido(estado string) bool {
 	return estado == EstadoPendiente || estado == EstadoAprobada || estado == EstadoRechazada
 }
+
+// Obtener devuelve el detalle de una solicitud de la empresa del usuario.
+// Si es de otra empresa, el repositorio responde ErrNoEncontrada (404).
+func (s *Servicio) Obtener(ctx context.Context, usuario auth.Usuario, id string) (DetalleSolicitud, error) {
+	return s.repo.Obtener(ctx, usuario.EmpresaID, id)
+}
+
+// Decidir aprueba o rechaza una solicitud y devuelve su detalle actualizado.
+// Que el usuario sea APROBADOR ya lo garantizó el middleware de rol.
+func (s *Servicio) Decidir(ctx context.Context, usuario auth.Usuario, id string, datos DatosDecision) (DetalleSolicitud, error) {
+	justificacion := strings.TrimSpace(datos.Justificacion)
+
+	var problemas []string
+	var nuevoEstado, evento string
+	switch datos.Decision {
+	case DecisionAprobar:
+		nuevoEstado, evento = EstadoAprobada, EventoAprobada
+	case DecisionRechazar:
+		nuevoEstado, evento = EstadoRechazada, EventoRechazada
+		if justificacion == "" {
+			problemas = append(problemas, "justificacion es obligatoria al rechazar")
+		}
+	default:
+		problemas = append(problemas, "decision debe ser APROBAR o RECHAZAR")
+	}
+	// Si viene justificación (en cualquiera de los dos casos), debe cumplir el largo.
+	if n := utf8.RuneCountInString(justificacion); justificacion != "" && (n < JustificacionMin || n > JustificacionMax) {
+		problemas = append(problemas,
+			fmt.Sprintf("justificacion debe tener entre %d y %d caracteres", JustificacionMin, JustificacionMax))
+	}
+	if len(problemas) > 0 {
+		return DetalleSolicitud{}, &ErrorValidacion{Problemas: problemas}
+	}
+
+	// En la base, "sin justificación" se guarda como NULL (puntero nil), no como "".
+	var justificacionGuardada *string
+	if justificacion != "" {
+		justificacionGuardada = &justificacion
+	}
+
+	err := s.repo.Decidir(ctx, decision{
+		solicitudID:   id,
+		empresaID:     usuario.EmpresaID,
+		usuarioID:     usuario.ID,
+		nuevoEstado:   nuevoEstado,
+		evento:        evento,
+		justificacion: justificacionGuardada,
+		fecha:         time.Now().UTC().Format(FormatoFecha),
+	})
+	if err != nil {
+		return DetalleSolicitud{}, err
+	}
+	return s.repo.Obtener(ctx, usuario.EmpresaID, id)
+}
