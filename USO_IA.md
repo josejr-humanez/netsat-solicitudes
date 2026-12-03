@@ -1,0 +1,79 @@
+# Uso de inteligencia artificial
+
+## Herramienta
+
+- **Claude Code** (modelo Claude Opus 5.5), dentro de VS Code, para implementar, verificar y documentar las fases 1 a 7.
+- **[CONFIRMAR]** Otras herramientas usadas antes de la implementación (por ejemplo, para redactar `DECISIONES.md` o `PLAN.md`), si las hubo.
+
+## Cómo la usé
+
+**1. Reglas antes de escribir código.** Antes de pedir código dejé escritos tres documentos:
+- `DECISIONES.md`: mis decisiones sobre N1–N4, las suposiciones y las dudas para el equipo;
+- `PLAN.md`: el trabajo dividido en fases con su verificación;
+- `CLAUDE.md`: las reglas que la IA debía seguir. Las principales:
+  - no cambiar el stack ni agregar dependencias sin preguntarme;
+  - las seis reglas de seguridad no negociables y los códigos de error;
+  - trabajar **una fase a la vez** y solo cuando yo la pidiera;
+  - antes de escribir, decir en pocas líneas qué iba a hacer;
+  - después, **explicarme cada archivo como a un desarrollador junior**, porque debo sustentarlo en vivo.
+
+**2. Un ciclo por fase:**
+1. Yo pedía la fase.
+2. La IA proponía en pocas líneas qué archivos crearía y por qué, y señalaba los riesgos o las decisiones que debía conocer.
+3. Escribía el código, corría `gofmt` y `go vet`, y **verificaba contra el servidor real**: peticiones con curl, consultas a la base de datos y revisión del log.
+4. Marcaba las tareas en `PLAN.md` y me explicaba cada archivo.
+5. Yo revisaba, pedía aclaraciones y **autorizaba cada commit**. Pedí, por ejemplo, qué son las variables de entorno, qué es un logger y resúmenes "paso a paso" del flujo.
+
+**3. Decisiones que tomé yo:**
+- N1–N4 y las suposiciones de `DECISIONES.md`, escritas antes de la implementación.
+- Aceptar Go 1.26, que exige la versión actual del driver de SQLite, en vez de fijar una versión antigua.
+- Autorizar el commit de cada fase. En una ocasión la herramienta bloqueó un commit que yo no había pedido de forma explícita, y lo autoricé después de revisar.
+
+**4. Lo que delegué en la IA:** escribir el código, las pruebas y los borradores de la documentación, y ejecutar las verificaciones.
+Cada archivo me lo explicó línea por línea antes de continuar.
+
+## Ejemplo concreto: la instrucción de la Fase 1
+
+La instrucción que usé (resumida):
+
+> Lee CLAUDE.md, DECISIONES.md y PLAN.md antes de hacer cualquier cosa. Ejecuta la FASE 1 completa (esqueleto del servidor):
+> módulo Go en backend/, `internal/config` con PORT y DB_PATH, servidor `net/http` con ReadHeaderTimeout, ReadTimeout,
+> WriteTimeout e IdleTimeout, apagado ordenado con `signal.NotifyContext` + `server.Shutdown`, `GET /health`.
+> Antes de escribir, dime qué archivos vas a crear y por qué. Corre gofmt y go vet. Verifica: GET /health (200), POST /health (405).
+> Explícame cada archivo como a un desarrollador junior. No avances a la Fase 2.
+
+Qué pasó:
+- La IA advirtió **antes de escribir** que los 404 y 405 automáticos de Go salen en texto plano y no con el formato JSON único. Quedó registrado y se corrigió en la Fase 3.
+- En la verificación, el apagado con Ctrl+C no se podía probar en ese entorno de Windows: la señal no llegaba al proceso. En vez de dar la prueba por buena, lo informó, buscó otra forma de enviar la señal y mostró en el log la secuencia `iniciando → señal recibida → detenido`.
+
+## Ejemplos de errores de la IA que la verificación detectó
+
+**1. Un bug que compilaba (lector de `.env`).** Para quitar la marca invisible BOM que agregan algunos editores de Windows, la IA escribió la secuencia `"﻿"`, pero el archivo quedó con el carácter literal y `gofmt` lo rechazó.
+Al corregirlo con `sed`, la secuencia `\u` se interpretó como una orden de `sed` y el código quedó con el texto `"FEFF"`.
+**Compilaba y pasaba `go vet`**, pero habría borrado el texto "FEFF" del inicio de cualquier línea. Se detectó al revisar la línea resultante, no gracias al compilador.
+La solución final fue `string(rune(0xFEFF))`, sin secuencias de escape. *Lección: compilar no basta; hay que leer el resultado.*
+
+**2. ¿Las pruebas prueban algo?** Las 15 pruebas pasaron a la primera. Para comprobar que no pasaban por casualidad se hicieron **pruebas de mutación**: romper una regla a propósito y verificar que alguna prueba falle.
+- Se quitó `AND estado = 'PENDIENTE'` del `UPDATE` de decisión → fallaron 2 pruebas.
+- Se hizo que el detalle ignorara la empresa → falló la prueba de aislamiento.
+
+Esto además mostró que, aun con el primer bug, **el historial no se duplicaba**: el índice único de la base de datos frenó el segundo registro y la transacción deshizo todo.
+La documentación OpenAPI se verificó igual: se comparó contra 28 respuestas reales y se comprobó que detectaba diferencias introducidas a propósito.
+
+**3. Un detalle de formato.** `gofmt` convirtió `''` en una comilla tipográfica dentro de un comentario de documentación y dañó la explicación de una consulta SQL. Se detectó revisando el diff y el comentario se movió dentro de la función.
+
+## Qué verifiqué y cómo
+
+- **En cada fase, evidencia ejecutable** y no solo el código:
+  - respuestas reales del servidor;
+  - contenido de la base de datos: hashes en vez de tokens, eventos del historial;
+  - el log: sin tokens, sin `Authorization`, sin cuerpos.
+- **Concurrencia:** 10 y 20 decisiones simultáneas sobre la misma solicitud. Siempre ganó exactamente una y no se duplicó el historial.
+- **Pruebas automatizadas** (`go test ./...`), repetidas varias veces seguidas para descartar resultados por azar.
+
+## Límites y cuidados
+
+- No compartí secretos reales con la herramienta: los tokens son de demostración y `.env` no se sube a Git.
+- Las reglas de seguridad vinieron de mi análisis (`DECISIONES.md`) y de `CLAUDE.md`. La IA las implementó y las verificó, pero no las definió.
+- Lo que **no** se verificó: `go test -race`, que en Windows requiere CGO. Está registrado como pendiente.
+- **[CONFIRMAR]** Revisé y entiendo cada archivo; puedo explicar cualquier línea en la sustentación.

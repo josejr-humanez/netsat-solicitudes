@@ -60,11 +60,12 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 **Verificación:** `go test ./...` en verde.
 
 ## Fase 7 — Documentación y entrega
-- [ ] `openapi.yaml` + `/docs`
-- [ ] README: requisitos, ejecución, pruebas, ejemplos, tiempo invertido, alcance y pendientes
-- [ ] DECISIONES.md: sección de decisiones finales
-- [ ] USO_IA.md completo con un ejemplo concreto
-- [ ] Revisión final: ningún secreto en el repo, `gofmt`, `go vet`
+- [x] `openapi.yaml` + `/docs`
+- [x] README: requisitos, ejecución, pruebas, ejemplos, tiempo invertido, alcance y pendientes
+- [x] DECISIONES.md: sección de decisiones finales
+- [x] USO_IA.md completo con un ejemplo concreto
+- [x] Revisión final: ningún secreto en el repo, `gofmt`, `go vet`
+- [ ] Completar los campos **[CONFIRMAR]** de README.md, DECISIONES.md y USO_IA.md (tiempo invertido, respuesta de NetSat, herramientas previas)
 
 ## Fase 8 — Frontend (opcional, solo si sobra tiempo)
 - [ ] Vue 3 + Vite + TypeScript consumiendo la API real

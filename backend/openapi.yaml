@@ -1,0 +1,569 @@
+openapi: 3.0.3
+info:
+  title: API de solicitudes de compra
+  version: 1.0.0
+  description: |
+    API para registrar y aprobar solicitudes de compra de dos empresas (**Alba** y **Brisa**)
+    que comparten plataforma. Cada empresa ve y gestiona **solo** sus propios registros.
+
+    ### Autenticación
+    Todas las rutas, salvo `/health`, `/docs` y `/openapi.yaml`, requieren
+    `Authorization: Bearer <token>`. La **empresa** y el **rol** salen siempre del usuario
+    autenticado en el servidor, nunca de lo que envíe el cliente.
+    Los tokens de demostración están en `backend/.env.example`.
+
+    | Usuario | Empresa | Rol |
+    |---|---|---|
+    | `alba-solicitante` | alba | SOLICITANTE |
+    | `alba-aprobador` | alba | APROBADOR |
+    | `brisa-solicitante` | brisa | SOLICITANTE |
+    | `brisa-aprobador` | brisa | APROBADOR |
+
+    ### Errores
+    Todos los errores usan el mismo formato:
+    `{"error":{"code":"FORBIDDEN","message":"...","request_id":"..."}}`.
+    Toda respuesta trae el encabezado `X-Request-Id` con el mismo valor que `request_id`,
+    para que soporte encuentre el detalle en el log del servidor.
+
+    | Código | Significado |
+    |---|---|
+    | 400 `BAD_REQUEST` | JSON mal formado, tipo de dato incorrecto o campo no permitido |
+    | 401 `UNAUTHORIZED` | Sin token o token inválido |
+    | 403 `FORBIDDEN` | Rol sin permiso o `X-Company-Id` distinto a la empresa del usuario |
+    | 404 `NOT_FOUND` | No existe **o pertenece a otra empresa** (no se distingue a propósito) |
+    | 405 `METHOD_NOT_ALLOWED` | Método no soportado en esa ruta |
+    | 409 `CONFLICT` | La solicitud ya fue decidida |
+    | 422 `VALIDATION_ERROR` | JSON válido que rompe una regla de negocio |
+    | 500 `INTERNAL_ERROR` | Error interno: mensaje genérico, el detalle queda solo en el log |
+
+servers:
+  - url: http://localhost:8080
+    description: Servidor local
+
+tags:
+  - name: Salud
+  - name: Identidad
+  - name: Solicitudes
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      summary: Verifica que el servidor está vivo
+      description: Pública. No consulta la base de datos.
+      operationId: salud
+      security: []
+      responses:
+        "200":
+          description: El servidor está vivo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /yo:
+    get:
+      tags: [Identidad]
+      summary: Devuelve el usuario autenticado
+      description: Útil para que el frontend sepa quién inició sesión y qué acciones mostrar.
+      operationId: usuarioActual
+      parameters:
+        - $ref: "#/components/parameters/XCompanyId"
+      responses:
+        "200":
+          description: Usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Usuario"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+
+  /solicitudes:
+    get:
+      tags: [Solicitudes]
+      summary: Lista las solicitudes de la empresa del usuario
+      description: |
+        Ambos roles. Devuelve solo solicitudes de la empresa del usuario autenticado,
+        de la más nueva a la más antigua. `limit` o `offset` fuera de rango responden 422
+        (no se ajustan en silencio).
+      operationId: listarSolicitudes
+      parameters:
+        - $ref: "#/components/parameters/XCompanyId"
+        - name: estado
+          in: query
+          required: false
+          description: Filtra por estado. Si no se envía, devuelve todos.
+          schema:
+            $ref: "#/components/schemas/Estado"
+        - name: limit
+          in: query
+          required: false
+          description: Cuántas solicitudes devolver.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: Cuántas solicitudes saltar (para paginar).
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Una página de solicitudes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pagina"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "422":
+          $ref: "#/components/responses/Validacion"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+    post:
+      tags: [Solicitudes]
+      summary: Crea una solicitud (solo SOLICITANTE)
+      description: |
+        El servidor asigna `id` (UUID), `empresa_id` y `creador_id` (del usuario autenticado),
+        `estado` = `PENDIENTE` y las fechas (UTC). Enviar cualquier otro campo
+        (por ejemplo `empresa_id` o `estado`) responde 400. Al crear se registra el evento
+        `CREADA` en el historial, en la misma transacción.
+      operationId: crearSolicitud
+      parameters:
+        - $ref: "#/components/parameters/XCompanyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaSolicitud"
+      responses:
+        "201":
+          description: Solicitud creada.
+          headers:
+            Location:
+              description: Ruta de la solicitud creada.
+              schema:
+                type: string
+                example: /solicitudes/1ba8fe99-f2b5-4bf2-8bcd-24e5dc4e1b0d
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Solicitud"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "422":
+          $ref: "#/components/responses/Validacion"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+  /solicitudes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdSolicitud"
+    get:
+      tags: [Solicitudes]
+      summary: Detalle de una solicitud con su historial
+      description: Ambos roles. Si la solicitud es de otra empresa responde 404, igual que si no existiera.
+      operationId: obtenerSolicitud
+      parameters:
+        - $ref: "#/components/parameters/XCompanyId"
+      responses:
+        "200":
+          description: Solicitud con su historial completo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetalleSolicitud"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "404":
+          $ref: "#/components/responses/NoEncontrada"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+  /solicitudes/{id}/decision:
+    parameters:
+      - $ref: "#/components/parameters/IdSolicitud"
+    post:
+      tags: [Solicitudes]
+      summary: Aprueba o rechaza una solicitud (solo APROBADOR)
+      description: |
+        Solo se puede decidir una solicitud `PENDIENTE`, y una sola vez. La transición y el
+        evento del historial se guardan en una misma transacción con un `UPDATE` condicional
+        (`... WHERE id = ? AND empresa_id = ? AND estado = 'PENDIENTE'`): si dos aprobadores
+        deciden a la vez, gana el primero y el segundo recibe 409, sin duplicar el historial.
+        Rechazar exige justificación.
+      operationId: decidirSolicitud
+      parameters:
+        - $ref: "#/components/parameters/XCompanyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Decision"
+            examples:
+              aprobar:
+                summary: Aprobar sin justificación
+                value:
+                  decision: APROBAR
+              rechazar:
+                summary: Rechazar (justificación obligatoria)
+                value:
+                  decision: RECHAZAR
+                  justificacion: Sin presupuesto este trimestre
+      responses:
+        "200":
+          description: Decisión registrada. Devuelve la solicitud actualizada con su historial.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetalleSolicitud"
+        "400":
+          $ref: "#/components/responses/PeticionInvalida"
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "403":
+          $ref: "#/components/responses/Prohibido"
+        "404":
+          $ref: "#/components/responses/NoEncontrada"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+        "422":
+          $ref: "#/components/responses/Validacion"
+        "500":
+          $ref: "#/components/responses/ErrorInterno"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token de demostración (ver `backend/.env.example`). En la BD solo se guarda su hash SHA-256.
+
+  parameters:
+    XCompanyId:
+      name: X-Company-Id
+      in: header
+      required: false
+      description: |
+        Opcional. Si se envía y no coincide con la empresa del usuario autenticado, responde 403.
+        Nunca se usa para elegir la empresa.
+      schema:
+        type: string
+        example: alba
+    IdSolicitud:
+      name: id
+      in: path
+      required: true
+      description: Identificador (UUID) de la solicitud.
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    XRequestId:
+      description: Identificador único de la petición; el mismo valor que `request_id` en los errores.
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Estado:
+      type: string
+      enum: [PENDIENTE, APROBADA, RECHAZADA]
+
+    Usuario:
+      type: object
+      required: [id, empresa_id, nombre, rol]
+      properties:
+        id:
+          type: string
+          example: alba-solicitante
+        empresa_id:
+          type: string
+          example: alba
+        nombre:
+          type: string
+          example: Solicitante Alba
+        rol:
+          type: string
+          enum: [SOLICITANTE, APROBADOR]
+
+    NuevaSolicitud:
+      type: object
+      additionalProperties: false
+      required: [titulo, descripcion, monto]
+      properties:
+        titulo:
+          type: string
+          minLength: 3
+          maxLength: 120
+          description: Se cuentan caracteres (no bytes), sin los espacios de los extremos.
+          example: Monitor 27 pulgadas
+        descripcion:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          example: Para el equipo de diseño
+        monto:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000
+          description: Pesos colombianos (COP), entero sin decimales.
+          example: 1200000
+
+    Solicitud:
+      type: object
+      required: [id, empresa_id, creador_id, titulo, descripcion, monto, estado, creada_en, actualizada_en]
+      properties:
+        id:
+          type: string
+          format: uuid
+        empresa_id:
+          type: string
+          example: alba
+        creador_id:
+          type: string
+          example: alba-solicitante
+        titulo:
+          type: string
+          example: Monitor 27 pulgadas
+        descripcion:
+          type: string
+          example: Para el equipo de diseño
+        monto:
+          type: integer
+          format: int64
+          example: 1200000
+        estado:
+          $ref: "#/components/schemas/Estado"
+        creada_en:
+          type: string
+          format: date-time
+          description: UTC, ISO 8601 con milisegundos.
+          example: "2026-12-03T21:00:22.543Z"
+        actualizada_en:
+          type: string
+          format: date-time
+          example: "2026-12-03T21:00:22.543Z"
+
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APROBAR, RECHAZAR]
+        justificacion:
+          type: string
+          minLength: 5
+          maxLength: 500
+          description: Obligatoria al rechazar. Opcional al aprobar; si se envía, debe tener 5 a 500 caracteres.
+
+    Evento:
+      type: object
+      required: [evento, usuario_id, creado_en]
+      properties:
+        evento:
+          type: string
+          enum: [CREADA, APROBADA, RECHAZADA]
+        usuario_id:
+          type: string
+          example: alba-aprobador
+        justificacion:
+          type: string
+          description: Solo aparece si el evento tiene justificación.
+        creado_en:
+          type: string
+          format: date-time
+          example: "2026-12-03T21:05:10.120Z"
+
+    DetalleSolicitud:
+      allOf:
+        - $ref: "#/components/schemas/Solicitud"
+        - type: object
+          required: [historial]
+          properties:
+            historial:
+              type: array
+              description: Eventos en orden cronológico. Siempre empieza con CREADA.
+              items:
+                $ref: "#/components/schemas/Evento"
+
+    Pagina:
+      type: object
+      required: [solicitudes, total, limit, offset]
+      properties:
+        solicitudes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Solicitud"
+        total:
+          type: integer
+          description: Total de solicitudes que cumplen el filtro (sin paginar).
+          example: 3
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - BAD_REQUEST
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - METHOD_NOT_ALLOWED
+                - CONFLICT
+                - VALIDATION_ERROR
+                - INTERNAL_ERROR
+            message:
+              type: string
+            request_id:
+              type: string
+              format: uuid
+
+  responses:
+    PeticionInvalida:
+      description: JSON mal formado, tipo de dato incorrecto o campo no permitido.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: BAD_REQUEST
+              message: 'campo no permitido: "empresa_id"'
+              request_id: 6f1c2a3e-1111-4c2b-9a77-1e2d3c4b5a69
+    NoAutenticado:
+      description: Sin token o token inválido.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: token inválido
+              request_id: 6f1c2a3e-2222-4c2b-9a77-1e2d3c4b5a69
+    Prohibido:
+      description: El rol no tiene permiso, o X-Company-Id no coincide con la empresa del usuario.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: FORBIDDEN
+              message: esta acción requiere el rol APROBADOR
+              request_id: 6f1c2a3e-3333-4c2b-9a77-1e2d3c4b5a69
+    NoEncontrada:
+      description: La solicitud no existe o pertenece a otra empresa (no se distingue a propósito).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: NOT_FOUND
+              message: la solicitud no existe
+              request_id: 6f1c2a3e-4444-4c2b-9a77-1e2d3c4b5a69
+    Conflicto:
+      description: La solicitud ya fue decidida.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: CONFLICT
+              message: la solicitud ya fue decidida; solo se puede decidir una solicitud PENDIENTE
+              request_id: 6f1c2a3e-5555-4c2b-9a77-1e2d3c4b5a69
+    Validacion:
+      description: El JSON es válido pero rompe una regla de negocio. Lista todos los problemas.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: monto debe ser mayor que 0 y menor o igual a 1000000000
+              request_id: 6f1c2a3e-6666-4c2b-9a77-1e2d3c4b5a69
+    ErrorInterno:
+      description: Error interno. El cliente recibe un mensaje genérico; el detalle queda solo en el log.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: ocurrió un error interno; si persiste, reporta el request_id a soporte
+              request_id: 6f1c2a3e-7777-4c2b-9a77-1e2d3c4b5a69

@@ -38,9 +38,14 @@ func NuevoHandler(conexion *sql.DB) http.Handler {
 		return protegida(auth.RequiereRol(rol, manejador))
 	}
 
-	// Pública: no requiere token.
+	// Públicas: no requieren token.
 	mux.HandleFunc("GET /health", manejarSalud)
 	mux.HandleFunc("/health", httpx.MetodoNoPermitido("GET, HEAD"))
+
+	mux.HandleFunc("GET /openapi.yaml", manejarOpenAPI)
+	mux.HandleFunc("/openapi.yaml", httpx.MetodoNoPermitido("GET, HEAD"))
+	mux.HandleFunc("GET /docs", manejarDocs)
+	mux.HandleFunc("/docs", httpx.MetodoNoPermitido("GET, HEAD"))
 
 	// Protegidas: requieren Authorization: Bearer <token>.
 	mux.Handle("GET /yo", protegida(http.HandlerFunc(auth.ManejarYo)))
