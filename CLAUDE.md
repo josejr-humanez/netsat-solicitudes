@@ -53,8 +53,10 @@ Capas: handler (HTTP) -> servicio (reglas de negocio) -> repositorio (SQL). Ning
 Formato único: `{"error":{"code":"FORBIDDEN","message":"...","request_id":"..."}}`
 
 ## Forma de trabajar conmigo
+- El plan está en `PLAN.md` (fases y tareas). Trabaja UNA fase a la vez, solo cuando te la pida.
+- Al terminar una fase: corre la verificación indicada en PLAN.md, marca las tareas con [x] y dime qué quedó.
+- No adelantes fases ni generes todo el proyecto de una vez.
 - Responde y comenta en español.
-- Trabaja SOLO el paso que te pida. No adelantes pasos ni generes todo el proyecto de una vez.
 - Antes de escribir código, dime en 3–5 líneas qué vas a hacer y por qué.
 - Después de escribir código, explícame lo importante de cada archivo como para un desarrollador junior.
 - Código simple y legible sobre código ingenioso. Nombres en español para el dominio (solicitud, estado, monto).

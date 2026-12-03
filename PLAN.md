@@ -1,0 +1,77 @@
+# Plan de trabajo — API de solicitudes de compra
+
+Regla: una fase a la vez. Al terminar cada fase: probar, marcar tareas, commit y push.
+Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
+
+---
+
+## Fase 0 — Preparación ✅
+- [x] Nota inicial de decisiones (DECISIONES.md) — N1 a N4, decisiones técnicas, dudas
+- [x] Repositorio local y en GitHub, .gitignore, .gitattributes
+- [x] CLAUDE.md con contexto y reglas para Claude Code
+- [ ] Enviar la nota inicial a NetSat
+
+## Fase 1 — Esqueleto del servidor
+- [ ] Módulo Go en `backend/`
+- [ ] `internal/config`: PORT y DB_PATH desde entorno, con valores por defecto
+- [ ] `cmd/api/main.go`: servidor `net/http` con timeouts y apagado ordenado
+- [ ] `GET /health` → `{"status":"ok"}`
+
+**Verificación:** `curl.exe http://localhost:8080/health` responde 200; `POST /health` responde 405.
+
+## Fase 2 — Base de datos
+- [ ] Driver `modernc.org/sqlite`; conexión con WAL, foreign_keys y busy_timeout
+- [ ] `schema.sql` embebido (`go:embed`): empresas, usuarios, solicitudes, historial
+- [ ] CHECKs: monto > 0, estado válido; índice único para una sola decisión por solicitud
+- [ ] Datos semilla: Alba, Brisa y los 4 usuarios demo
+
+**Verificación:** al arrancar se crea `data/solicitudes.db`; reiniciar no duplica datos.
+
+## Fase 3 — Identidad y errores
+- [ ] `.env.example` con los 4 tokens demo; los tokens se guardan como hash SHA-256
+- [ ] Middleware de identidad: `Authorization: Bearer` → usuario, empresa y rol en el contexto
+- [ ] Validación de `X-Company-Id` (si llega y no coincide → 403)
+- [ ] `internal/httpx`: formato único de error, `request_id`, log sin datos sensibles
+
+**Verificación:** sin token → 401; token inválido → 401; `X-Company-Id` ajeno → 403.
+
+## Fase 4 — Crear y listar
+- [ ] `POST /solicitudes` (solo solicitante): validaciones de título, descripción y monto
+- [ ] `GET /solicitudes`: filtro `estado`, `limit` (por defecto 20, máx. 100), `offset`
+- [ ] Todo filtrado por `empresa_id` del usuario autenticado
+- [ ] Evento CREADA en el historial al crear
+
+**Verificación:** crear devuelve 201; monto 0 → 422; aprobador intenta crear → 403; Brisa no ve las de Alba.
+
+## Fase 5 — Detalle y decisión
+- [ ] `GET /solicitudes/{id}` con historial; de otra empresa → 404
+- [ ] `POST /solicitudes/{id}/decision` (solo aprobador): APROBAR o RECHAZAR
+- [ ] Rechazo exige justificación (5–500)
+- [ ] UPDATE condicional + historial en una transacción; ya decidida → 409
+
+**Verificación:** solicitante decide → 403; segunda decisión → 409 sin historial duplicado.
+
+## Fase 6 — Pruebas automatizadas
+- [ ] Crear y aprobar; rechazar con justificación y conservar historial
+- [ ] Monto inválido; rechazo sin justificación; sin identidad válida
+- [ ] Solicitante no aprueba; aislamiento entre empresas (alterando id y X-Company-Id)
+- [ ] Segunda decisión rechazada; persistencia al reiniciar (manual, documentada)
+
+**Verificación:** `go test ./...` en verde.
+
+## Fase 7 — Documentación y entrega
+- [ ] `openapi.yaml` + `/docs`
+- [ ] README: requisitos, ejecución, pruebas, ejemplos, tiempo invertido, alcance y pendientes
+- [ ] DECISIONES.md: sección de decisiones finales
+- [ ] USO_IA.md completo con un ejemplo concreto
+- [ ] Revisión final: ningún secreto en el repo, `gofmt`, `go vet`
+
+## Fase 8 — Frontend (opcional, solo si sobra tiempo)
+- [ ] Vue 3 + Vite + TypeScript consumiendo la API real
+
+---
+
+## Registro de tiempo
+| Fecha | Inicio | Fin | Fases |
+|---|---|---|---|
+| | | | |
