@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/config"
+	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/db"
 )
 
 func main() {
@@ -29,6 +30,16 @@ func main() {
 // Devuelve un error en lugar de llamar a os.Exit para que los defer se ejecuten.
 func ejecutar() error {
 	cfg := config.Cargar()
+
+	// La base de datos se abre ANTES de arrancar el servidor: si falla,
+	// no tiene sentido aceptar peticiones. El defer la cierra al salir de
+	// ejecutar(), es decir, después de Shutdown, cuando ya no hay peticiones usándola.
+	conexion, err := db.Abrir(cfg.RutaBD)
+	if err != nil {
+		return err
+	}
+	defer conexion.Close()
+	slog.Info("base de datos lista", "ruta", cfg.RutaBD)
 
 	// Rutas. El patrón "GET /health" (Go 1.22+) solo acepta GET (y HEAD);
 	// otro método recibe 405 Method Not Allowed automáticamente.
@@ -60,7 +71,7 @@ func ejecutar() error {
 	go func() {
 		errServidor <- servidor.ListenAndServe()
 	}()
-	slog.Info("servidor iniciando", "puerto", cfg.Puerto, "ruta_bd", cfg.RutaBD)
+	slog.Info("servidor iniciando", "puerto", cfg.Puerto)
 
 	// Esperamos lo primero que ocurra: un error al arrancar o una señal de apagado.
 	select {

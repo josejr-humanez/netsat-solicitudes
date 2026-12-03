@@ -19,11 +19,11 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** `curl.exe http://localhost:8080/health` responde 200; `POST /health` responde 405.
 
-## Fase 2 — Base de datos
-- [ ] Driver `modernc.org/sqlite`; conexión con WAL, foreign_keys y busy_timeout
-- [ ] `schema.sql` embebido (`go:embed`): empresas, usuarios, solicitudes, historial
-- [ ] CHECKs: monto > 0, estado válido; índice único para una sola decisión por solicitud
-- [ ] Datos semilla: Alba, Brisa y los 4 usuarios demo
+## Fase 2 — Base de datos ✅
+- [x] Driver `modernc.org/sqlite`; conexión con WAL, foreign_keys y busy_timeout
+- [x] `schema.sql` embebido (`go:embed`): empresas, usuarios, solicitudes, historial
+- [x] CHECKs: monto > 0, estado válido; índice único para una sola decisión por solicitud
+- [x] Datos semilla: Alba, Brisa y los 4 usuarios demo
 
 **Verificación:** al arrancar se crea `data/solicitudes.db`; reiniciar no duplica datos.
 
