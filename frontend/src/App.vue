@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import type { Estado, Solicitud, Usuario } from './tipos'
 import { obtenerUsuario } from './api'
+import { nombreEmpresa, nombreRol } from './formato'
 import Aviso from './components/Aviso.vue'
+import DetalleSolicitud from './components/DetalleSolicitud.vue'
 import Ingreso from './components/Ingreso.vue'
 import ListaSolicitudes from './components/ListaSolicitudes.vue'
+import Modal from './components/Modal.vue'
 import NuevaSolicitud from './components/NuevaSolicitud.vue'
-import DetalleSolicitud from './components/DetalleSolicitud.vue'
 
 // El token se guarda en sessionStorage: sobrevive a recargar la página,
 // pero se borra al cerrar la pestaña.
@@ -16,6 +18,7 @@ const token = ref('')
 const usuario = ref<Usuario | null>(null)
 const seleccionada = ref<string | null>(null) // id de la solicitud abierta en el detalle
 const versionLista = ref(0) // al incrementarla, la lista se vuelve a cargar
+const formularioAbierto = ref(false) // diálogo "Nueva solicitud"
 const aviso = ref<string | null>(null) // mensaje de éxito que se muestra unos segundos
 
 function leerTokenGuardado(): string {
@@ -55,39 +58,32 @@ function salir() {
   token.value = ''
   usuario.value = null
   seleccionada.value = null
+  formularioAbierto.value = false
   aviso.value = null
   guardarToken('')
 }
 
-// En pantallas angostas el detalle queda DEBAJO de la lista: al abrir una
-// solicitud se desplaza la vista hasta él. Se espera a que termine de cargar,
-// porque antes la página aún no es lo bastante alta para llegar hasta él.
+// En pantallas angostas el detalle ocupa toda la pantalla (la lista se oculta
+// con CSS); al abrirlo se vuelve al inicio de la página.
 const pantallaAngosta = window.matchMedia('(max-width: 900px)')
-let desplazarAlCargar = false
 
 function abrir(id: string) {
   seleccionada.value = id
-  desplazarAlCargar = pantallaAngosta.matches
-}
-
-async function alCargarDetalle() {
-  if (!desplazarAlCargar) {
-    return
+  if (pantallaAngosta.matches) {
+    window.scrollTo({ top: 0 })
   }
-  desplazarAlCargar = false
-  await nextTick() // esperar a que Vue dibuje los datos que acaban de llegar
-  document.getElementById('detalle')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function alCrear(solicitud: Solicitud) {
+  formularioAbierto.value = false
   versionLista.value++
-  mostrarAviso(`Solicitud "${solicitud.titulo}" creada`)
+  mostrarAviso(`Se creó la solicitud "${solicitud.titulo}"`)
   abrir(solicitud.id)
 }
 
 function alDecidir(estado: Estado) {
   versionLista.value++
-  mostrarAviso(estado === 'APROBADA' ? 'Solicitud aprobada' : 'Solicitud rechazada')
+  mostrarAviso(estado === 'APROBADA' ? 'La solicitud fue aprobada' : 'La solicitud fue rechazada')
 }
 
 // Al recargar la página, si hay un token guardado se valida de nuevo con el backend.
@@ -105,23 +101,37 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="barra">
-    <h1>Solicitudes de compra</h1>
-    <div v-if="usuario" class="sesion">
-      <span>{{ usuario.nombre }} · <strong>{{ usuario.empresa_id }}</strong> · {{ usuario.rol }}</span>
-      <button type="button" class="secundario" @click="salir">Salir</button>
+  <!-- El encabezado solo aparece con sesión iniciada: el ingreso tiene su propia portada. -->
+  <header v-if="usuario" class="barra">
+    <div class="marca">
+      <span class="marca-nombre">Solicitudes de compra</span>
+      <!-- La empresa actual siempre visible: todo lo que se ve es solo de ella. -->
+      <span class="empresa-actual">Empresa: <strong>{{ nombreEmpresa(usuario.empresa_id) }}</strong></span>
+    </div>
+    <div class="sesion">
+      <div class="usuario-datos">
+        <strong>{{ usuario.nombre }}</strong>
+        <small>{{ nombreRol(usuario.rol) }}</small>
+      </div>
+      <button type="button" class="boton boton-secundario" @click="salir">Cerrar sesión</button>
     </div>
   </header>
 
   <Ingreso v-if="!usuario" @ingreso="alIngresar" />
 
-  <main v-else class="contenido">
-    <section class="columna">
-      <!-- Solo el solicitante ve el formulario. Es comodidad: quien protege es el backend (403). -->
-      <NuevaSolicitud v-if="usuario.rol === 'SOLICITANTE'" :token="token" @creada="alCrear" />
-      <ListaSolicitudes :token="token" :version="versionLista" :seleccionada="seleccionada" @seleccionar="abrir" />
+  <!-- viendo-detalle: en celular, muestra el detalle y oculta la lista. -->
+  <main v-else class="contenido" :class="{ 'viendo-detalle': seleccionada }">
+    <section class="panel-lista">
+      <ListaSolicitudes
+        :token="token"
+        :version="versionLista"
+        :seleccionada="seleccionada"
+        :puede-crear="usuario.rol === 'SOLICITANTE'"
+        @seleccionar="abrir"
+        @nueva="formularioAbierto = true"
+      />
     </section>
-    <section id="detalle" class="columna">
+    <section class="panel-detalle">
       <!-- :key hace que el detalle se vuelva a crear (y a cargar) al elegir otra solicitud. -->
       <DetalleSolicitud
         v-if="seleccionada"
@@ -129,14 +139,21 @@ onMounted(async () => {
         :token="token"
         :id="seleccionada"
         :usuario="usuario"
-        @cargada="alCargarDetalle"
         @decidida="alDecidir"
         @actualizada="versionLista++"
         @cerrar="seleccionada = null"
       />
-      <p v-else class="vacio">Selecciona una solicitud para ver su detalle e historial.</p>
+      <div v-else class="tarjeta estado-vacio">
+        <p><strong>Selecciona una solicitud</strong></p>
+        <p class="texto-suave">Aquí verás su detalle, su historial y, si te corresponde, las acciones para decidir.</p>
+      </div>
     </section>
   </main>
+
+  <!-- Solo el solicitante puede abrirlo. Es comodidad: quien protege es el backend (403). -->
+  <Modal :abierto="formularioAbierto" titulo="Nueva solicitud" @cerrar="formularioAbierto = false">
+    <NuevaSolicitud v-if="formularioAbierto" :token="token" @creada="alCrear" @cancelar="formularioAbierto = false" />
+  </Modal>
 
   <Aviso :texto="aviso" />
 </template>

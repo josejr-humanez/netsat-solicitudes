@@ -17,8 +17,6 @@ const mensaje = computed(() => (props.error ? describirError(props.error) : null
       <li v-for="detalle in mensaje.detalles" :key="detalle">{{ detalle }}</li>
     </ul>
     <p v-else class="error-texto">{{ mensaje.detalles[0] }}</p>
-    <p v-if="error.requestId" class="error-soporte">
-      HTTP {{ error.estado }} · Código de soporte: <code>{{ error.requestId }}</code>
-    </p>
+    <p v-if="error.requestId" class="error-soporte">Código de soporte: {{ error.requestId }}</p>
   </div>
 </template>

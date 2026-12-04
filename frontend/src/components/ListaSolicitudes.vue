@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Estado, Pagina } from '../tipos'
 import { comoErrorApi, listarSolicitudes, type ErrorApi } from '../api'
 import { formatearFecha, formatearMonto } from '../formato'
 import EtiquetaEstado from './EtiquetaEstado.vue'
+import Icono from './Icono.vue'
 import MensajeError from './MensajeError.vue'
 
-const props = defineProps<{ token: string; version: number; seleccionada: string | null }>()
-const emit = defineEmits<{ seleccionar: [id: string] }>()
+const props = defineProps<{ token: string; version: number; seleccionada: string | null; puedeCrear: boolean }>()
+const emit = defineEmits<{ seleccionar: [id: string]; nueva: [] }>()
 
 const POR_PAGINA = 10
-const estado = ref<Estado | ''>('') // '' = todos
+const FILTROS: { valor: Estado | ''; texto: string }[] = [
+  { valor: '', texto: 'Todas' },
+  { valor: 'PENDIENTE', texto: 'Pendientes' },
+  { valor: 'APROBADA', texto: 'Aprobadas' },
+  { valor: 'RECHAZADA', texto: 'Rechazadas' },
+]
+
+const estado = ref<Estado | ''>('') // '' = todas
 const desde = ref(0) // offset
 const pagina = ref<Pagina | null>(null)
 const cargando = ref(false)
@@ -44,7 +52,21 @@ function siguiente() {
   cargar()
 }
 
-// Al cambiar el filtro de estado (v-model del select), se recarga desde la primera página.
+// Texto del estado vacío, según el filtro y el rol.
+const vacio = computed(() => {
+  if (estado.value) {
+    const filtro = FILTROS.find((f) => f.valor === estado.value)?.texto.toLowerCase()
+    return { titulo: `No hay solicitudes ${filtro}`, texto: 'Prueba con otro filtro.' }
+  }
+  return {
+    titulo: 'Aún no hay solicitudes',
+    texto: props.puedeCrear
+      ? 'Crea la primera con el botón «Nueva solicitud».'
+      : 'Cuando tu empresa registre solicitudes, aparecerán aquí.',
+  }
+})
+
+// Al cambiar el filtro, se recarga desde la primera página.
 watch(estado, filtrar)
 
 // Carga al inicio y cada vez que App avisa que algo cambió (creación o decisión).
@@ -53,64 +75,78 @@ watch(() => props.version, cargar, { immediate: true })
 
 <template>
   <div class="tarjeta">
-    <div class="encabezado-lista">
-      <h2>Solicitudes</h2>
-      <label for="filtro-estado">Estado</label>
-      <select id="filtro-estado" v-model="estado">
-        <option value="">Todos</option>
-        <option value="PENDIENTE">Pendientes</option>
-        <option value="APROBADA">Aprobadas</option>
-        <option value="RECHAZADA">Rechazadas</option>
-      </select>
+    <div class="encabezado-panel">
+      <h2>
+        Solicitudes
+        <span v-if="pagina" class="contador-chip">{{ pagina.total }}</span>
+      </h2>
+      <button v-if="puedeCrear" type="button" class="boton boton-primario" @click="emit('nueva')">Nueva solicitud</button>
+    </div>
+
+    <div class="filtros" role="group" aria-label="Filtrar por estado">
+      <button
+        v-for="filtro in FILTROS"
+        :key="filtro.valor"
+        type="button"
+        class="filtro"
+        :class="{ activo: estado === filtro.valor }"
+        :aria-pressed="estado === filtro.valor"
+        @click="estado = filtro.valor"
+      >
+        {{ filtro.texto }}
+      </button>
     </div>
 
     <MensajeError :error="error" />
 
-    <p v-if="cargando && !pagina" class="vacio">Cargando…</p>
-    <p v-else-if="pagina && pagina.total === 0" class="vacio">
-      No hay solicitudes{{ estado ? ' con ese estado' : '' }}.
-    </p>
-    <!-- recargando atenúa la tabla mientras llega la página nueva. -->
-    <table v-else-if="pagina" class="tabla" :class="{ recargando: cargando }">
-      <thead>
-        <tr>
-          <th>Título</th>
-          <th class="numero">Monto</th>
-          <th>Estado</th>
-          <th>Creada</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="s in pagina.solicitudes"
-          :key="s.id"
-          :class="{ activa: s.id === seleccionada }"
-          tabindex="0"
-          @click="emit('seleccionar', s.id)"
-          @keydown.enter="emit('seleccionar', s.id)"
-        >
-          <!-- data-label: en celular la fila se muestra como tarjeta y cada dato lleva su etiqueta. -->
-          <td class="titulo-fila" data-label="Título">{{ s.titulo }}</td>
-          <td class="numero" data-label="Monto">{{ formatearMonto(s.monto) }}</td>
-          <td data-label="Estado"><EtiquetaEstado :estado="s.estado" /></td>
-          <td data-label="Creada">{{ formatearFecha(s.creada_en) }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- Primera carga: filas grises de relleno ("esqueleto"). -->
+    <ul v-if="cargando && !pagina" class="lista" aria-busy="true" aria-label="Cargando solicitudes">
+      <li v-for="n in 3" :key="n" class="fila-esqueleto" />
+    </ul>
 
-    <div v-if="pagina && pagina.total > 0" class="paginacion">
-      <button type="button" class="secundario" :disabled="cargando || desde === 0" @click="anterior">
-        Anterior
-      </button>
+    <div v-else-if="pagina && pagina.total === 0" class="estado-vacio">
+      <p><strong>{{ vacio.titulo }}</strong></p>
+      <p class="texto-suave">{{ vacio.texto }}</p>
+    </div>
+
+    <!-- recargando atenúa la lista mientras llega la página nueva. -->
+    <ul v-else-if="pagina" class="lista" :class="{ recargando: cargando }">
+      <li v-for="s in pagina.solicitudes" :key="s.id">
+        <button
+          type="button"
+          class="fila"
+          :class="{ activa: s.id === seleccionada }"
+          :aria-current="s.id === seleccionada ? 'true' : undefined"
+          @click="emit('seleccionar', s.id)"
+        >
+          <span class="fila-principal">
+            <span class="fila-titulo">{{ s.titulo }}</span>
+            <span class="fila-fecha">{{ formatearFecha(s.creada_en) }}</span>
+          </span>
+          <span class="fila-lateral">
+            <span class="fila-monto">{{ formatearMonto(s.monto) }}</span>
+            <EtiquetaEstado :estado="s.estado" />
+          </span>
+        </button>
+      </li>
+    </ul>
+
+    <div v-if="pagina && pagina.total > POR_PAGINA" class="paginacion">
       <span>{{ desde + 1 }}–{{ desde + pagina.solicitudes.length }} de {{ pagina.total }}</span>
-      <button
-        type="button"
-        class="secundario"
-        :disabled="cargando || desde + POR_PAGINA >= pagina.total"
-        @click="siguiente"
-      >
-        Siguiente
-      </button>
+      <div class="acciones">
+        <button type="button" class="boton-icono" aria-label="Página anterior" :disabled="cargando || desde === 0" @click="anterior">
+          <Icono nombre="anterior" />
+        </button>
+        <button
+          type="button"
+          class="boton-icono"
+          aria-label="Página siguiente"
+          :disabled="cargando || desde + POR_PAGINA >= pagina.total"
+          @click="siguiente"
+        >
+          <Icono nombre="siguiente" />
+        </button>
+      </div>
     </div>
   </div>
 </template>
