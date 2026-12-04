@@ -101,54 +101,57 @@ onMounted(async () => {
 </script>
 
 <template>
-  <!-- El encabezado solo aparece con sesión iniciada: el ingreso tiene su propia portada. -->
-  <header v-if="usuario" class="barra">
-    <div class="marca">
-      <span class="marca-nombre">Solicitudes de compra</span>
-      <!-- La empresa actual siempre visible: todo lo que se ve es solo de ella. -->
-      <span class="empresa-actual">Empresa: <strong>{{ nombreEmpresa(usuario.empresa_id) }}</strong></span>
-    </div>
-    <div class="sesion">
-      <div class="usuario-datos">
-        <strong>{{ usuario.nombre }}</strong>
-        <small>{{ nombreRol(usuario.rol) }}</small>
-      </div>
-      <button type="button" class="boton boton-secundario" @click="salir">Cerrar sesión</button>
-    </div>
-  </header>
-
   <Ingreso v-if="!usuario" @ingreso="alIngresar" />
 
-  <!-- viendo-detalle: en celular, muestra el detalle y oculta la lista. -->
-  <main v-else class="contenido" :class="{ 'viendo-detalle': seleccionada }">
-    <section class="panel-lista">
-      <ListaSolicitudes
-        :token="token"
-        :version="versionLista"
-        :seleccionada="seleccionada"
-        :puede-crear="usuario.rol === 'SOLICITANTE'"
-        @seleccionar="abrir"
-        @nueva="formularioAbierto = true"
-      />
-    </section>
-    <section class="panel-detalle">
-      <!-- :key hace que el detalle se vuelva a crear (y a cargar) al elegir otra solicitud. -->
-      <DetalleSolicitud
-        v-if="seleccionada"
-        :key="seleccionada"
-        :token="token"
-        :id="seleccionada"
-        :usuario="usuario"
-        @decidida="alDecidir"
-        @actualizada="versionLista++"
-        @cerrar="seleccionada = null"
-      />
-      <div v-else class="tarjeta estado-vacio">
-        <p><strong>Selecciona una solicitud</strong></p>
-        <p class="texto-suave">Aquí verás su detalle, su historial y, si te corresponde, las acciones para decidir.</p>
+  <!-- aplicacion ocupa el alto de la pantalla: la página no se desplaza,
+       se desplazan por dentro la lista y el detalle (ver estilos.css). -->
+  <div v-else class="aplicacion">
+    <header class="barra">
+      <div class="marca">
+        <span class="marca-nombre">Solicitudes de compra</span>
+        <!-- La empresa actual siempre visible: todo lo que se ve es solo de ella. -->
+        <span class="empresa-actual">Empresa: <strong>{{ nombreEmpresa(usuario.empresa_id) }}</strong></span>
       </div>
-    </section>
-  </main>
+      <div class="sesion">
+        <div class="usuario-datos">
+          <strong>{{ usuario.nombre }}</strong>
+          <small>{{ nombreRol(usuario.rol) }}</small>
+        </div>
+        <button type="button" class="boton boton-secundario" @click="salir">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <!-- viendo-detalle: en celular, muestra el detalle y oculta la lista. -->
+    <main class="contenido" :class="{ 'viendo-detalle': seleccionada }">
+      <section class="panel-lista">
+        <ListaSolicitudes
+          :token="token"
+          :version="versionLista"
+          :seleccionada="seleccionada"
+          :puede-crear="usuario.rol === 'SOLICITANTE'"
+          @seleccionar="abrir"
+          @nueva="formularioAbierto = true"
+        />
+      </section>
+      <section class="panel-detalle">
+        <!-- :key hace que el detalle se vuelva a crear (y a cargar) al elegir otra solicitud. -->
+        <DetalleSolicitud
+          v-if="seleccionada"
+          :key="seleccionada"
+          :token="token"
+          :id="seleccionada"
+          :usuario="usuario"
+          @decidida="alDecidir"
+          @actualizada="versionLista++"
+          @cerrar="seleccionada = null"
+        />
+        <div v-else class="tarjeta estado-vacio">
+          <p><strong>Selecciona una solicitud</strong></p>
+          <p class="texto-suave">Aquí verás su detalle, su historial y, si te corresponde, las acciones para decidir.</p>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <!-- Solo el solicitante puede abrirlo. Es comodidad: quien protege es el backend (403). -->
   <Modal :abierto="formularioAbierto" titulo="Nueva solicitud" @cerrar="formularioAbierto = false">

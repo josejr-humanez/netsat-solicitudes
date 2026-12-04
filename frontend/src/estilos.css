@@ -1041,6 +1041,80 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 /* ==========================================================================
+   Pantalla fija: la página no se desplaza, se desplazan la lista y el detalle.
+   La aplicación ocupa exactamente el alto de la ventana. En la lista, el
+   título, los filtros y la paginación quedan siempre a la vista y solo las
+   filas tienen scroll. Se aplica si la ventana mide al menos 560 px de alto;
+   en ventanas más bajas (celular acostado) la página se desplaza normal.
+   ========================================================================== */
+@media (min-height: 560px) {
+  .aplicacion {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh; /* en celular descuenta las barras del navegador */
+  }
+
+  /* El contenido toma el alto que deja el encabezado. min-height: 0 le permite
+     ser más bajo que lo que tiene adentro (si no, crecería y volvería el scroll). */
+  .contenido {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .panel-lista,
+  .panel-detalle {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .panel-detalle {
+    position: static; /* el sticky ya no hace falta: la página no se mueve */
+  }
+
+  /* Cada tarjeta mide lo que su contenido, pero nunca más que su panel. */
+  .panel-lista > .tarjeta {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .panel-detalle > .tarjeta {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* Ninguna parte de la tarjeta se encoge (título, filtros, paginación)... */
+  .panel-lista > .tarjeta > * {
+    flex-shrink: 0;
+  }
+
+  /* ...excepto las filas, que son lo único que se desplaza. El margen negativo
+     con el mismo padding deja espacio para que el borde de foco (tecla Tab)
+     no se corte en los lados. */
+  .panel-lista .lista {
+    flex-shrink: 1;
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* La paginación queda fija abajo, separada de las filas por una línea. */
+  .panel-lista .paginacion {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--borde);
+  }
+}
+
+/* ==========================================================================
    Pantallas medianas y celulares (hasta 900 px): una sola columna.
    La lista y el detalle se alternan: al abrir una solicitud se ve solo el detalle.
    ========================================================================== */

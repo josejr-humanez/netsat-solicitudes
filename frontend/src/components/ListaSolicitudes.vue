@@ -37,18 +37,30 @@ async function cargar() {
   }
 }
 
+// Las filas tienen su propio scroll (ver estilos.css). Al cambiar de página o de
+// filtro se vuelve arriba. Al recargar por una decisión o una creación NO se
+// mueve, para que el usuario no pierda el lugar donde iba.
+const filas = ref<HTMLUListElement | null>(null)
+
+function volverArriba() {
+  filas.value?.scrollTo({ top: 0 })
+}
+
 function filtrar() {
   desde.value = 0 // al cambiar el filtro se vuelve a la primera página
+  volverArriba()
   cargar()
 }
 
 function anterior() {
   desde.value = Math.max(0, desde.value - POR_PAGINA)
+  volverArriba()
   cargar()
 }
 
 function siguiente() {
   desde.value += POR_PAGINA
+  volverArriba()
   cargar()
 }
 
@@ -110,7 +122,7 @@ watch(() => props.version, cargar, { immediate: true })
     </div>
 
     <!-- recargando atenúa la lista mientras llega la página nueva. -->
-    <ul v-else-if="pagina" class="lista" :class="{ recargando: cargando }">
+    <ul v-else-if="pagina" ref="filas" class="lista" :class="{ recargando: cargando }">
       <li v-for="s in pagina.solicitudes" :key="s.id">
         <button
           type="button"
