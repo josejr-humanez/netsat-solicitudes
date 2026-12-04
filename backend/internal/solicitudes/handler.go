@@ -9,8 +9,7 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/httpx"
 )
 
-// Handler traduce entre HTTP y el servicio: lee la petición, llama al
-// servicio y escribe la respuesta. No contiene reglas de negocio.
+// Handler traduce entre HTTP y el servicio; no tiene reglas de negocio.
 type Handler struct {
 	servicio *Servicio
 }
@@ -37,7 +36,6 @@ func (h *Handler) Crear(w http.ResponseWriter, r *http.Request) {
 		responderError(w, r, err)
 		return
 	}
-	// Location indica dónde consultar el recurso recién creado (convención REST).
 	w.Header().Set("Location", "/solicitudes/"+solicitud.ID)
 	httpx.EscribirJSON(w, http.StatusCreated, solicitud)
 }
@@ -49,7 +47,6 @@ func (h *Handler) Obtener(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// r.PathValue lee el {id} de la ruta (Go 1.22+).
 	detalle, err := h.servicio.Obtener(r.Context(), usuario, r.PathValue("id"))
 	if err != nil {
 		responderError(w, r, err)
@@ -111,8 +108,7 @@ func (h *Handler) Listar(w http.ResponseWriter, r *http.Request) {
 	httpx.EscribirJSON(w, http.StatusOK, pagina)
 }
 
-// usuarioAutenticado obtiene el usuario que dejó el middleware de identidad.
-// Si no está, la ruta se registró mal: es un error del programa (500).
+// usuarioAutenticado: si falta, la ruta se registró sin el middleware (500).
 func usuarioAutenticado(w http.ResponseWriter, r *http.Request) (auth.Usuario, bool) {
 	usuario, ok := auth.UsuarioDesde(r.Context())
 	if !ok {

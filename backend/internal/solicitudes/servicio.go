@@ -13,8 +13,7 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/auth"
 )
 
-// Servicio contiene las reglas de negocio de las solicitudes.
-// No sabe nada de HTTP: recibe datos, valida y llama al repositorio.
+// Servicio tiene las reglas de negocio de las solicitudes; no sabe nada de HTTP.
 type Servicio struct {
 	repo *Repositorio
 }
@@ -23,15 +22,14 @@ func NuevoServicio(repo *Repositorio) *Servicio {
 	return &Servicio{repo: repo}
 }
 
-// Crear valida los datos y guarda una solicitud nueva.
-// El servidor asigna id, empresa y creador (del usuario autenticado),
-// estado inicial PENDIENTE y fechas. Nada de eso viene del cliente.
+// Crear valida y guarda una solicitud nueva. id, empresa, creador, estado
+// PENDIENTE y fechas los asigna el servidor, nunca el cliente.
 func (s *Servicio) Crear(ctx context.Context, usuario auth.Usuario, datos DatosNuevaSolicitud) (Solicitud, error) {
 	titulo := strings.TrimSpace(datos.Titulo)
 	descripcion := strings.TrimSpace(datos.Descripcion)
 
 	// Se juntan TODOS los problemas para que el cliente los corrija de una vez.
-	// RuneCountInString cuenta caracteres (la "á" vale 1), no bytes (la "á" ocupa 2).
+	// Largos en caracteres, no en bytes (con len, la "á" contaría 2).
 	var problemas []string
 	if n := utf8.RuneCountInString(titulo); n < TituloMin || n > TituloMax {
 		problemas = append(problemas,
@@ -67,8 +65,7 @@ func (s *Servicio) Crear(ctx context.Context, usuario auth.Usuario, datos DatosN
 	return solicitud, nil
 }
 
-// Listar valida el filtro y devuelve una página de solicitudes de la
-// empresa del usuario. La empresa sale del usuario, nunca del cliente.
+// Listar valida el filtro y devuelve una página de la empresa del usuario (nunca del cliente).
 func (s *Servicio) Listar(ctx context.Context, usuario auth.Usuario, filtro Filtro) (Pagina, error) {
 	var problemas []string
 	if filtro.Estado != "" && !estadoValido(filtro.Estado) {
@@ -95,8 +92,7 @@ func estadoValido(estado string) bool {
 	return estado == EstadoPendiente || estado == EstadoAprobada || estado == EstadoRechazada
 }
 
-// conPuntosDeMiles escribe un número con puntos de miles, como se lee en
-// Colombia: 1000000000 -> "1.000.000.000".
+// conPuntosDeMiles: 1000000000 -> "1.000.000.000" (como se lee en Colombia).
 func conPuntosDeMiles(n int64) string {
 	digitos := strconv.FormatInt(n, 10)
 	var resultado strings.Builder

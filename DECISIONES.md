@@ -1,7 +1,7 @@
 # Nota inicial de decisiones — API de solicitudes de compra
 
 **Candidato:** José David Humanez Herrera
-**Fecha:** [fecha de envío]
+**Fecha de redacción:** 3 de diciembre de 2026, antes de iniciar la implementación.
 **Estado:** nota previa a la implementación. Si no recibo respuesta, continúo con las decisiones aquí descritas.
 ---
 ## 1. Decisiones sobre las notas del solicitante
@@ -64,7 +64,7 @@ Si no recibo respuesta, implemento las suposiciones indicadas entre paréntesis 
 ## 4. Decisiones finales (implementación)
 
 **Estado:** implementado y verificado con pruebas automatizadas (`cd backend && go test ./...`).
-**Nota inicial enviada a NetSat:** no se envió. Por lo tanto no hubo respuesta y se aplicaron las suposiciones de la sección 3.
+La nota inicial (secciones 1 a 3) se redactó antes de programar, como lo muestra el primer commit del repositorio (`ec8e4a9`), pero no se envió por separado a NetSat. Por eso no hubo respuesta y se aplicaron las suposiciones de la sección 3.
 
 ### 4.1 Cómo quedaron N1–N4
 

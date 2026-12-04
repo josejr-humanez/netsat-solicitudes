@@ -50,7 +50,6 @@ func abrirEntorno(t *testing.T, rutaBD string) *entorno {
 	if err != nil {
 		t.Fatalf("abrir base de datos de prueba: %v", err)
 	}
-	// t.Cleanup se ejecuta al terminar la prueba (aunque falle).
 	t.Cleanup(func() { conexion.Close() })
 
 	tokens := map[string]string{
@@ -94,7 +93,6 @@ func (e *entorno) pedirCon(t *testing.T, metodo, ruta, token, cuerpo string, enc
 		peticion.Header.Set(nombre, valor)
 	}
 
-	// La "grabadora" hace de cliente: guarda el código, los encabezados y el cuerpo.
 	grabadora := httptest.NewRecorder()
 	e.handler.ServeHTTP(grabadora, peticion)
 	return respuesta{estado: grabadora.Code, encabezados: grabadora.Header(), cuerpo: grabadora.Body.String()}

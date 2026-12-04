@@ -17,14 +17,12 @@ func NuevoRepositorio(db *sql.DB) *Repositorio {
 	return &Repositorio{db: db}
 }
 
-// Crear guarda la solicitud y su evento CREADA en UNA transacción:
-// o quedan las dos cosas guardadas, o ninguna.
+// Crear guarda la solicitud y su evento CREADA en UNA transacción (todo o nada).
 func (r *Repositorio) Crear(ctx context.Context, s Solicitud) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("iniciar transacción: %w", err)
 	}
-	// Si algo falla antes del Commit, se deshace todo. Después del Commit no tiene efecto.
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx, `
@@ -49,15 +47,10 @@ func (r *Repositorio) Crear(ctx context.Context, s Solicitud) error {
 	return tx.Commit()
 }
 
-// Listar devuelve una página de solicitudes de UNA empresa, de la más nueva
-// a la más antigua, y el total que cumple el filtro (para paginar).
-//
-// La consulta es siempre la misma: los valores van como parámetros (?), nunca
-// pegados al texto del SQL, así que no hay forma de inyectar SQL.
+// Listar devuelve una página de UNA empresa (más nuevas primero) y el total del filtro.
+// Los valores van como parámetros (?), nunca pegados al SQL: no hay inyección.
 func (r *Repositorio) Listar(ctx context.Context, empresaID string, f Filtro) ([]Solicitud, int, error) {
-	// El filtro de estado es opcional gracias a "(? = '' OR estado = ?)":
-	// si estado llega vacío, la primera parte es verdadera y no se filtra;
-	// si llega un estado, solo pasan las solicitudes con ese estado.
+	// "(? = '' OR estado = ?)": con estado vacío no filtra; si no, filtra por ese estado.
 	var total int
 	err := r.db.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM solicitudes
@@ -91,7 +84,6 @@ func (r *Repositorio) Listar(ctx context.Context, empresaID string, f Filtro) ([
 		}
 		lista = append(lista, s)
 	}
-	// filas.Err() informa errores ocurridos DURANTE el recorrido.
 	if err := filas.Err(); err != nil {
 		return nil, 0, fmt.Errorf("recorrer solicitudes: %w", err)
 	}
@@ -99,11 +91,8 @@ func (r *Repositorio) Listar(ctx context.Context, empresaID string, f Filtro) ([
 	return lista, total, nil
 }
 
-// Obtener devuelve una solicitud de la empresa indicada, con su historial.
-// Si no existe o es de otra empresa devuelve ErrNoEncontrada (el handler responde 404).
-//
-// Las dos consultas van en una transacción para que vean la misma "foto" de la
-// base: si justo en medio alguien decide, no se mezclan datos de antes y de después.
+// Obtener: solicitud + historial, o ErrNoEncontrada (404) si no existe o es de otra empresa.
+// Una sola transacción: las dos consultas ven la misma "foto" aunque alguien decida en medio.
 func (r *Repositorio) Obtener(ctx context.Context, empresaID, id string) (DetalleSolicitud, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -126,9 +115,7 @@ func (r *Repositorio) Obtener(ctx context.Context, empresaID, id string) (Detall
 		return DetalleSolicitud{}, fmt.Errorf("obtener solicitud: %w", err)
 	}
 
-	// El historial también filtra por empresa (con JOIN a solicitudes),
-	// aunque ya sepamos que la solicitud es de esta empresa: la regla es que
-	// TODA consulta lleve empresa_id.
+	// El historial también filtra por empresa (JOIN): TODA consulta lleva empresa_id.
 	filas, err := tx.QueryContext(ctx, `
 		SELECT h.evento, h.usuario_id, h.justificacion, h.creado_en
 		FROM historial h
@@ -145,7 +132,6 @@ func (r *Repositorio) Obtener(ctx context.Context, empresaID, id string) (Detall
 	d.Historial = []Evento{}
 	for filas.Next() {
 		var e Evento
-		// Justificacion es *string: si en la base es NULL, queda nil.
 		if err := filas.Scan(&e.Evento, &e.UsuarioID, &e.Justificacion, &e.CreadoEn); err != nil {
 			return DetalleSolicitud{}, fmt.Errorf("leer evento: %w", err)
 		}
@@ -158,17 +144,14 @@ func (r *Repositorio) Obtener(ctx context.Context, empresaID, id string) (Detall
 	return d, tx.Commit()
 }
 
-// Decidir aprueba o rechaza una solicitud. Todo ocurre en UNA transacción:
+// Decidir aprueba o rechaza en UNA transacción:
 //
 //  1. UPDATE condicional: solo cambia la fila si es de esa empresa Y sigue PENDIENTE.
-//  2. Si no cambió ninguna fila, averigua por qué: no existe u otra empresa
-//     (ErrNoEncontrada -> 404) o ya fue decidida (ErrYaDecidida -> 409).
-//  3. Si cambió, inserta el evento de decisión en el historial.
+//  2. 0 filas: no existe u otra empresa (404) o ya fue decidida (409).
+//  3. Si cambió, inserta el evento en el historial.
 //
-// Si dos aprobadores deciden al mismo tiempo, SQLite deja escribir a uno solo
-// por vez: el segundo espera (busy_timeout) y, cuando le toca, la solicitud ya
-// no está PENDIENTE, así que su UPDATE afecta 0 filas y recibe 409.
-// Gana la primera decisión y el historial nunca se duplica.
+// Con dos aprobadores a la vez, SQLite escribe de a uno: el segundo espera
+// (busy_timeout), su UPDATE afecta 0 filas y recibe 409. Nunca se duplica el historial.
 func (r *Repositorio) Decidir(ctx context.Context, d decision) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

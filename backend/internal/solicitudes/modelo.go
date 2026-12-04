@@ -1,6 +1,4 @@
-// Package solicitudes contiene el dominio principal: crear, listar, ver
-// y decidir (aprobar o rechazar) solicitudes de compra.
-//
+// Package solicitudes es el dominio: crear, listar, ver y decidir solicitudes.
 // Capas: handler.go (HTTP) -> servicio.go (reglas) -> repositorio.go (SQL).
 package solicitudes
 
@@ -31,8 +29,7 @@ const (
 
 // Errores del dominio. El handler los convierte en 404 y 409.
 var (
-	// ErrNoEncontrada: no existe O es de otra empresa. A propósito no se
-	// distinguen, para no revelar que existe un id de otra empresa.
+	// No existe O es de otra empresa: no se distinguen para no revelar ids ajenos.
 	ErrNoEncontrada = errors.New("solicitud no encontrada")
 	// ErrYaDecidida: la solicitud ya no está PENDIENTE.
 	ErrYaDecidida = errors.New("la solicitud ya fue decidida")
@@ -53,8 +50,7 @@ const (
 	LimiteMaximo     = 100
 )
 
-// FormatoFecha: UTC, ISO 8601, siempre con 3 decimales. Al tener ancho fijo,
-// ordenar el texto equivale a ordenar por fecha (lo usa ORDER BY creada_en).
+// FormatoFecha: UTC con ancho fijo, para que ordenar el texto sea ordenar por fecha.
 const FormatoFecha = "2006-01-02T15:04:05.000Z"
 
 // Solicitud es una solicitud de compra tal como se guarda y se devuelve.
@@ -70,8 +66,7 @@ type Solicitud struct {
 	ActualizadaEn string `json:"actualizada_en"`
 }
 
-// DatosNuevaSolicitud son los ÚNICOS campos que el cliente puede enviar al crear.
-// id, empresa, creador, estado y fechas los asigna el servidor.
+// DatosNuevaSolicitud: lo ÚNICO que envía el cliente; el resto lo asigna el servidor.
 type DatosNuevaSolicitud struct {
 	Titulo      string `json:"titulo"`
 	Descripcion string `json:"descripcion"`
@@ -93,14 +88,12 @@ type Evento struct {
 }
 
 // DetalleSolicitud es una solicitud con su historial completo.
-// Solicitud va "embebida": sus campos salen al mismo nivel en el JSON.
 type DetalleSolicitud struct {
 	Solicitud
 	Historial []Evento `json:"historial"`
 }
 
-// decision es lo que el servicio le pide guardar al repositorio. Es privada:
-// solo se usa dentro de este paquete, entre servicio y repositorio.
+// decision es lo que el servicio le pide guardar al repositorio.
 type decision struct {
 	solicitudID   string
 	empresaID     string

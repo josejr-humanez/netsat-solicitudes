@@ -1,9 +1,8 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// El backend corre en el puerto 8080. Vite reenvía (proxy) las llamadas a la API:
-// el navegador solo habla con un origen (el de Vite), así que no hace falta
-// habilitar CORS en el backend.
+// Proxy al backend (8080): el navegador habla con un solo origen, así que el
+// backend no necesita CORS.
 const backend = 'http://localhost:8080'
 const proxy = { '/yo': backend, '/solicitudes': backend }
 

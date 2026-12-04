@@ -29,8 +29,7 @@ func (s *Servicio) Autenticar(ctx context.Context, token string) (Usuario, error
 	return usuario, err
 }
 
-// RegistrarTokens guarda en la base de datos el hash de cada token de demo.
-// tokens: usuario_id -> token en claro (leído de .env, solo vive en memoria).
+// RegistrarTokens guarda en la BD el hash de cada token de demo (nunca el token).
 func (s *Servicio) RegistrarTokens(ctx context.Context, tokens map[string]string) error {
 	hashes := make(map[string]string, len(tokens))
 	for usuarioID, token := range tokens {
@@ -39,10 +38,8 @@ func (s *Servicio) RegistrarTokens(ctx context.Context, tokens map[string]string
 	return s.repo.ReemplazarTokenHashes(ctx, hashes)
 }
 
-// hashToken calcula el SHA-256 del token en hexadecimal (64 caracteres).
-// SHA-256 sin sal es suficiente porque los tokens son largos y aleatorios
-// (no contraseñas elegidas por personas), y al ser siempre el mismo hash
-// para el mismo token, se puede buscar directamente con el índice UNIQUE.
+// hashToken: SHA-256 sin sal basta porque los tokens son largos y aleatorios
+// (no contraseñas), y así el hash se busca directo con el índice UNIQUE.
 func hashToken(token string) string {
 	suma := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(suma[:])

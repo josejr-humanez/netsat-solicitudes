@@ -90,7 +90,6 @@ func TestMontoInvalido(t *testing.T) {
 		{"como texto", `"100"`, http.StatusBadRequest, "BAD_REQUEST"},
 	}
 	for _, c := range casos {
-		// t.Run crea una sub-prueba con nombre propio: si falla, se sabe cuál.
 		t.Run(c.nombre, func(t *testing.T) {
 			cuerpo := `{"titulo":"Mouse","descripcion":"Inalámbrico","monto":` + c.monto + `}`
 			r := e.pedir(t, http.MethodPost, "/solicitudes", tokenAlbaSolicitante, cuerpo)

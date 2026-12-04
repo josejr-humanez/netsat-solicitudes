@@ -10,8 +10,7 @@ import ListaSolicitudes from './components/ListaSolicitudes.vue'
 import Modal from './components/Modal.vue'
 import NuevaSolicitud from './components/NuevaSolicitud.vue'
 
-// El token se guarda en sessionStorage: sobrevive a recargar la página,
-// pero se borra al cerrar la pestaña.
+// Token en sessionStorage: sobrevive a recargar, se borra al cerrar la pestaña.
 const CLAVE_TOKEN = 'solicitudes.token'
 
 const token = ref('')
@@ -103,8 +102,7 @@ onMounted(async () => {
 <template>
   <Ingreso v-if="!usuario" @ingreso="alIngresar" />
 
-  <!-- aplicacion ocupa el alto de la pantalla: la página no se desplaza,
-       se desplazan por dentro la lista y el detalle (ver estilos.css). -->
+  <!-- Alto fijo: la página no se desplaza; lo hacen la lista y el detalle (estilos.css). -->
   <div v-else class="aplicacion">
     <header class="barra">
       <div class="marca">
@@ -134,7 +132,6 @@ onMounted(async () => {
         />
       </section>
       <section class="panel-detalle">
-        <!-- :key hace que el detalle se vuelva a crear (y a cargar) al elegir otra solicitud. -->
         <DetalleSolicitud
           v-if="seleccionada"
           :key="seleccionada"

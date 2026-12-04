@@ -11,13 +11,11 @@ type Config struct {
 	Puerto string // puerto HTTP donde escucha el servidor (variable PORT)
 	RutaBD string // ruta del archivo SQLite (variable DB_PATH)
 
-	// Tokens de demo: usuario_id -> token en claro. Solo viven en memoria;
-	// a la base de datos va únicamente su hash SHA-256. Nunca se registran en logs.
+	// usuario_id -> token. Solo en memoria: a la BD va su hash; nunca al log.
 	Tokens map[string]string
 }
 
-// tokensDemo asocia cada usuario semilla con la variable de entorno de su token.
-// Es una lista (no un mapa) para que el orden sea siempre el mismo.
+// tokensDemo: usuario semilla -> variable de entorno de su token.
 var tokensDemo = []struct {
 	usuarioID string
 	variable  string
@@ -48,8 +46,6 @@ func Cargar() (Config, error) {
 	return cfg, nil
 }
 
-// leerVariable devuelve el valor de la variable de entorno indicada,
-// o porDefecto si no existe o está vacía.
 func leerVariable(nombre, porDefecto string) string {
 	if valor := os.Getenv(nombre); valor != "" {
 		return valor

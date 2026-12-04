@@ -9,19 +9,11 @@ import (
 	"strings"
 )
 
-// marcaBOM es el carácter invisible U+FEFF que algunos editores de Windows
-// agregan al inicio de los archivos de texto. Si no se quita, la primera
-// variable del archivo quedaría con un nombre "raro" y no se encontraría.
+// marcaBOM: algunos editores de Windows la agregan al inicio del archivo.
 var marcaBOM = string(rune(0xFEFF))
 
-// CargarArchivoEnv lee un archivo con líneas CLAVE=valor y las agrega a las
-// variables de entorno del proceso. Si el archivo no existe, no hace nada.
-//
-// Una variable que YA existe en el entorno no se sobrescribe: el entorno real
-// (por ejemplo, el de Docker o el de la terminal) tiene prioridad sobre el archivo.
-//
-// Formato: una variable por línea; se ignoran las líneas vacías y las que
-// empiezan con #. No se admiten comillas ni comentarios al final de la línea.
+// CargarArchivoEnv pasa las líneas CLAVE=valor del archivo al entorno (si existe).
+// No sobrescribe variables que ya existan: el entorno real tiene prioridad.
 func CargarArchivoEnv(ruta string) error {
 	archivo, err := os.Open(ruta)
 	if errors.Is(err, fs.ErrNotExist) {

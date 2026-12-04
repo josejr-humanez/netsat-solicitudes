@@ -37,9 +37,8 @@ async function cargar() {
   }
 }
 
-// Las filas tienen su propio scroll (ver estilos.css). Al cambiar de página o de
-// filtro se vuelve arriba. Al recargar por una decisión o una creación NO se
-// mueve, para que el usuario no pierda el lugar donde iba.
+// Las filas tienen su propio scroll. Al paginar o filtrar se vuelve arriba; al recargar
+// por una decisión o creación NO, para que el usuario no pierda su lugar.
 const filas = ref<HTMLUListElement | null>(null)
 
 function volverArriba() {

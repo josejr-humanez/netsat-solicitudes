@@ -9,15 +9,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// RecuperarPanicos es el middleware MÁS externo. Atrapa cualquier panic que
-// ocurra dentro de la aplicación (en otro middleware o en un handler) y lo
-// convierte en un 500 con el formato único de error.
-//
-// Sin él, net/http también atrapa el panic, pero corta la conexión: el cliente
-// no recibe respuesta ni request_id.
-//
-// El detalle (valor del panic y stack) va SOLO al log del servidor. El cliente
-// recibe el mismo mensaje genérico que en cualquier otro error 500.
+// RecuperarPanicos (el más externo) convierte un panic en un 500 genérico con
+// request_id; el valor y el stack van SOLO al log. Sin él, se corta la conexión.
 func RecuperarPanicos(siguiente http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -26,12 +19,11 @@ func RecuperarPanicos(siguiente http.Handler) http.Handler {
 				return // no hubo panic: la petición terminó normal
 			}
 
-			// Este middleware está POR FUERA de RegistrarPeticiones, así que el
-			// request_id no está en r.Context(). Pero RegistrarPeticiones ya lo
-			// escribió en el encabezado X-Request-Id de esta misma respuesta.
+			// Va por fuera de RegistrarPeticiones: el request_id no está en el
+			// contexto, pero ya quedó en el encabezado X-Request-Id.
 			requestID := w.Header().Get("X-Request-Id")
 			if requestID == "" {
-				// El panic ocurrió antes de generarlo: se crea uno para poder rastrearlo.
+				// El panic ocurrió antes de generarlo: se crea uno.
 				requestID = uuid.NewString()
 				w.Header().Set("X-Request-Id", requestID)
 			}

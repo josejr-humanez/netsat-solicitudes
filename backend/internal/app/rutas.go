@@ -1,6 +1,5 @@
-// Package app arma la aplicación HTTP completa: crea las capas de cada módulo
-// y define qué función atiende cada URL. La usan main.go y las pruebas, así
-// las pruebas ejercitan exactamente las mismas rutas y middlewares que el servidor.
+// Package app arma rutas, middlewares y capas en un solo lugar. Lo usan main.go
+// y las pruebas, así las pruebas ejercitan exactamente lo mismo que el servidor.
 package app
 
 import (
@@ -12,20 +11,9 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
-// NuevoHandler arma la aplicación sobre una base de datos ya abierta y la
-// envuelve con tres middlewares, de afuera hacia adentro:
-//  1. RecuperarPanicos: un panic se convierte en 500 JSON (el más externo).
-//  2. EncabezadosSeguridad: nosniff, no-store, DENY y no-referrer en toda respuesta.
-//  3. RegistrarPeticiones: request_id + una línea de log por petición.
-//
-// Cada ruta se registra dos veces:
-//   - "GET /health" -> el handler real.
-//   - "/health"     -> patrón SIN método. Es menos específico que "GET /health",
-//     así que solo atiende los DEMÁS métodos: responde 405 en JSON.
-//
-// Y "/" atiende cualquier ruta que no exista: responde 404 en JSON.
+// NuevoHandler arma la app. Middlewares de afuera hacia adentro: panic, encabezados
+// y registro. Cada ruta va con método (handler) y sin método (405 en JSON).
 func NuevoHandler(conexion *sql.DB) http.Handler {
-	// Cada módulo se arma por capas: handler (HTTP) -> servicio (reglas) -> repositorio (SQL).
 	servicioAuth := auth.NuevoServicio(auth.NuevoRepositorio(conexion))
 	handlerSolicitudes := solicitudes.NuevoHandler(
 		solicitudes.NuevoServicio(solicitudes.NuevoRepositorio(conexion)))
@@ -58,14 +46,13 @@ func NuevoHandler(conexion *sql.DB) http.Handler {
 	mux.Handle("GET /solicitudes", protegida(http.HandlerFunc(handlerSolicitudes.Listar)))
 	mux.HandleFunc("/solicitudes", httpx.MetodoNoPermitido("GET, HEAD, POST"))
 
-	// {id} es un comodín: el handler lo lee con r.PathValue("id").
 	mux.Handle("GET /solicitudes/{id}", protegida(http.HandlerFunc(handlerSolicitudes.Obtener)))
 	mux.HandleFunc("/solicitudes/{id}", httpx.MetodoNoPermitido("GET, HEAD"))
 
 	mux.Handle("POST /solicitudes/{id}/decision", soloRol(auth.RolAprobador, handlerSolicitudes.Decidir))
 	mux.HandleFunc("/solicitudes/{id}/decision", httpx.MetodoNoPermitido("POST"))
 
-	// Cualquier otra ruta.
+	// Cualquier otra ruta: 404 en JSON.
 	mux.HandleFunc("/", httpx.NoEncontrado)
 
 	return httpx.RecuperarPanicos(httpx.EncabezadosSeguridad(httpx.RegistrarPeticiones(mux)))

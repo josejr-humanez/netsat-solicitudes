@@ -10,8 +10,7 @@ const (
 	RolAprobador   = "APROBADOR"
 )
 
-// Usuario es la identidad autenticada. Sus datos salen de la base de
-// datos, nunca de lo que envíe el cliente.
+// Usuario es la identidad autenticada: sale de la BD, nunca del cliente.
 type Usuario struct {
 	ID        string `json:"id"`
 	EmpresaID string `json:"empresa_id"`
@@ -19,10 +18,9 @@ type Usuario struct {
 	Rol       string `json:"rol"`
 }
 
-// claveUsuario es la llave para guardar el usuario en el contexto.
 type claveUsuario struct{}
 
-// ConUsuario devuelve una copia del contexto que lleva al usuario autenticado.
+// ConUsuario guarda el usuario autenticado en el contexto.
 func ConUsuario(ctx context.Context, usuario Usuario) context.Context {
 	return context.WithValue(ctx, claveUsuario{}, usuario)
 }

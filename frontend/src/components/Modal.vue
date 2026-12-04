@@ -2,9 +2,8 @@
 import { onMounted, ref, watch } from 'vue'
 import Icono from './Icono.vue'
 
-// Ventana de diálogo propia, basada en el elemento <dialog> del navegador:
-// bloquea el resto de la página, lleva el foco adentro y se cierra con Esc.
-// Reemplaza a window.confirm, que no se puede diseñar.
+// Diálogo propio sobre <dialog> del navegador (foco y Esc incluidos);
+// reemplaza a window.confirm, que no se puede diseñar.
 const props = defineProps<{ abierto: boolean; titulo: string }>()
 const emit = defineEmits<{ cerrar: [] }>()
 
@@ -23,14 +22,12 @@ function sincronizar() {
   }
 }
 
-// flush 'post': esperar a que Vue dibuje el contenido antes de abrir,
-// para que el foco caiga en el campo correcto.
+// Abrir después de dibujar el contenido, para que el foco caiga en el campo correcto.
 watch(() => props.abierto, sincronizar, { flush: 'post' })
 onMounted(sincronizar)
 </script>
 
 <template>
-  <!-- @cancel: tecla Esc. @click.self: clic en el fondo oscuro, fuera del contenido. -->
   <dialog
     ref="dialogo"
     class="modal"

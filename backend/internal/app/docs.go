@@ -12,10 +12,8 @@ func manejarOpenAPI(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(backend.OpenAPI)
 }
 
-// manejarDocs sirve una página con Swagger UI que lee /openapi.yaml y permite
-// probar la API desde el navegador (botón "Authorize" para poner el token).
-// Swagger UI se carga desde un CDN con versión fija: no agrega dependencias
-// de Go, pero la página necesita internet para verse.
+// manejarDocs sirve Swagger UI desde un CDN con versión fija: no agrega
+// dependencias de Go, pero la página necesita internet.
 func manejarDocs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write([]byte(paginaDocs))

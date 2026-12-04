@@ -9,14 +9,11 @@ import (
 	"strings"
 )
 
-// tamanoMaximoCuerpo limita el cuerpo de las peticiones. Una solicitud válida
-// ocupa pocos KB; el límite evita que alguien envíe megas para saturar el servidor.
+// Una solicitud ocupa pocos KB: el límite evita cuerpos enormes que saturen el servidor.
 const tamanoMaximoCuerpo = 64 << 10 // 64 KB
 
-// LeerJSON decodifica el cuerpo JSON de la petición en destino.
-// Rechaza cuerpos vacíos o demasiado grandes, JSON mal formado, tipos de dato
-// incorrectos y campos que destino no tiene (por ejemplo "empresa_id").
-// El error devuelto trae un mensaje pensado para el cliente, sin detalles internos.
+// LeerJSON decodifica el cuerpo en destino. Rechaza campos desconocidos: así el
+// cliente no puede enviar empresa_id ni estado. El error es apto para el cliente.
 func LeerJSON(w http.ResponseWriter, r *http.Request, destino any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, tamanoMaximoCuerpo)
 	decodificador := json.NewDecoder(r.Body)

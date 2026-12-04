@@ -9,17 +9,14 @@ import (
 	"github.com/google/uuid"
 )
 
-// datosPeticion viaja con cada petición dentro del contexto.
-// Es un puntero para que una capa interna (el middleware de identidad)
-// pueda anotar el usuario y el log final, que se escribe aquí, lo vea.
+// datosPeticion va en el contexto como puntero: así el middleware de identidad
+// anota el usuario y la línea de log final (escrita aquí) lo incluye.
 type datosPeticion struct {
 	requestID string
 	usuarioID string
 	empresaID string
 }
 
-// claveDatos es la llave para guardar datosPeticion en el contexto.
-// Un tipo propio y no exportado evita choques con llaves de otros paquetes.
 type claveDatos struct{}
 
 // RequestID devuelve el identificador de la petición actual ("" si no hay).
@@ -38,13 +35,8 @@ func AnotarUsuario(ctx context.Context, usuarioID, empresaID string) {
 	}
 }
 
-// RegistrarPeticiones es el middleware más interno (el orden está en
-// app/rutas.go). Por cada petición:
-//  1. genera un request_id y lo devuelve en el encabezado X-Request-Id;
-//  2. deja pasar la petición al resto de la aplicación;
-//  3. al terminar, escribe UNA línea de log solo con datos no sensibles.
-//
-// Nunca registra encabezados (Authorization incluido), query string ni cuerpos.
+// RegistrarPeticiones genera el request_id (también en X-Request-Id) y escribe UNA
+// línea de log por petición. Nunca registra encabezados, query string ni cuerpos.
 func RegistrarPeticiones(siguiente http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		inicio := time.Now()
@@ -67,8 +59,7 @@ func RegistrarPeticiones(siguiente http.Handler) http.Handler {
 	})
 }
 
-// respuestaConEstado envuelve el ResponseWriter para recordar qué código de
-// estado escribió el handler, porque http.ResponseWriter no permite leerlo.
+// respuestaConEstado recuerda el código de estado para el log.
 type respuestaConEstado struct {
 	http.ResponseWriter
 	estado int

@@ -21,8 +21,7 @@ export function formatearFecha(iso: string): string {
   return fechas.format(new Date(iso))
 }
 
-// La API usa códigos en mayúsculas (PENDIENTE, SOLICITANTE...);
-// en pantalla se muestran como texto normal.
+// Códigos de la API (PENDIENTE, SOLICITANTE...) como texto normal en pantalla.
 const NOMBRES_ESTADO: Record<Estado, string> = {
   PENDIENTE: 'Pendiente',
   APROBADA: 'Aprobada',

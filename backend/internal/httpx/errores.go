@@ -8,8 +8,7 @@ import (
 	"net/http"
 )
 
-// Códigos de error que recibe el cliente. Son textos fijos para que el
-// frontend reaccione según el código, sin depender del mensaje.
+// Códigos de error fijos: el frontend reacciona al código, no al mensaje.
 const (
 	CodigoPeticionInvalida  = "BAD_REQUEST"        // 400: JSON mal formado o tipo de dato incorrecto
 	CodigoValidacion        = "VALIDATION_ERROR"   // 422: JSON correcto pero rompe una regla de negocio
@@ -38,7 +37,6 @@ func EscribirJSON(w http.ResponseWriter, estado int, datos any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(estado)
 	if err := json.NewEncoder(w).Encode(datos); err != nil {
-		// El código de estado ya se envió: solo queda dejarlo en el log.
 		slog.Error("no se pudo escribir la respuesta JSON", "error", err)
 	}
 }
@@ -54,13 +52,11 @@ func EscribirError(w http.ResponseWriter, r *http.Request, estado int, codigo, m
 	})
 }
 
-// mensajeErrorInterno es el único texto que ve el cliente en un 500,
-// venga de un error (ErrorInterno) o de un panic (RecuperarPanicos).
+// Único texto que ve el cliente en un 500, sea por error o por panic.
 const mensajeErrorInterno = "Ocurrió un error interno. Si persiste, reporta el request_id a soporte"
 
-// ErrorInterno deja el detalle del error SOLO en el log del servidor.
-// Al cliente le responde un 500 genérico con el request_id, para que
-// soporte pueda encontrar el detalle sin exponer información interna.
+// ErrorInterno deja el detalle SOLO en el log; al cliente, un 500 genérico con el
+// request_id para que soporte lo encuentre sin exponer información interna.
 func ErrorInterno(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("error interno", "request_id", RequestID(r.Context()), "error", err)
 	EscribirError(w, r, http.StatusInternalServerError, CodigoErrorInterno, mensajeErrorInterno)
@@ -71,8 +67,7 @@ func NoEncontrado(w http.ResponseWriter, r *http.Request) {
 	EscribirError(w, r, http.StatusNotFound, CodigoNoEncontrado, "La ruta no existe")
 }
 
-// MetodoNoPermitido devuelve un handler que responde 405 e indica en el
-// encabezado Allow qué métodos sí acepta la ruta.
+// MetodoNoPermitido responde 405 e indica en Allow los métodos aceptados.
 func MetodoNoPermitido(permitidos string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", permitidos)
