@@ -54,13 +54,16 @@ func EscribirError(w http.ResponseWriter, r *http.Request, estado int, codigo, m
 	})
 }
 
+// mensajeErrorInterno es el único texto que ve el cliente en un 500,
+// venga de un error (ErrorInterno) o de un panic (RecuperarPanicos).
+const mensajeErrorInterno = "Ocurrió un error interno. Si persiste, reporta el request_id a soporte"
+
 // ErrorInterno deja el detalle del error SOLO en el log del servidor.
 // Al cliente le responde un 500 genérico con el request_id, para que
 // soporte pueda encontrar el detalle sin exponer información interna.
 func ErrorInterno(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("error interno", "request_id", RequestID(r.Context()), "error", err)
-	EscribirError(w, r, http.StatusInternalServerError, CodigoErrorInterno,
-		"Ocurrió un error interno. Si persiste, reporta el request_id a soporte")
+	EscribirError(w, r, http.StatusInternalServerError, CodigoErrorInterno, mensajeErrorInterno)
 }
 
 // NoEncontrado responde 404 para rutas que no existen.

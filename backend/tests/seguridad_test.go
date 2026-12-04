@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/app"
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
@@ -181,6 +182,66 @@ func TestError500NoExponeDetalles(t *testing.T) {
 	log := registro.String()
 	if !strings.Contains(log, err.Error.RequestID) || !strings.Contains(log, "database is closed") {
 		t.Errorf("el log no tiene el detalle del error con su request_id:\n%s", log)
+	}
+}
+
+// Un panic responde 500 genérico con request_id; el texto del panic y el
+// stack quedan SOLO en el log del servidor.
+func TestPanicResponde500Generico(t *testing.T) {
+	registro := capturarLog(t)
+	// La aplicación real, pero SIN base de datos (nil). La primera consulta SQL
+	// (buscar el usuario del token) usa un puntero nulo y Go entra en pánico:
+	// es un panic real que atraviesa todos los middlewares, no uno simulado.
+	e := &entorno{handler: app.NuevoHandler(nil)}
+
+	r := e.pedir(t, http.MethodGet, "/yo", tokenAlbaSolicitante, "")
+	err := esperarError(t, r, http.StatusInternalServerError, "INTERNAL_ERROR")
+
+	// La respuesta no expone el texto del panic ni el stack.
+	for _, prohibido := range []string{"panic", "nil pointer", "runtime error", "goroutine", ".go:"} {
+		if strings.Contains(strings.ToLower(r.cuerpo), prohibido) {
+			t.Errorf("la respuesta 500 expone detalles internos (%q): %s", prohibido, r.cuerpo)
+		}
+	}
+
+	// El log sí tiene el detalle, con el mismo request_id, pero nunca el token.
+	log := registro.String()
+	for _, esperado := range []string{err.Error.RequestID, "nil pointer dereference", "goroutine ", "runtime/debug.Stack"} {
+		if !strings.Contains(log, esperado) {
+			t.Errorf("el log no contiene %q:\n%s", esperado, log)
+		}
+	}
+	if strings.Contains(log, tokenAlbaSolicitante) {
+		t.Errorf("el log contiene el token")
+	}
+}
+
+// Las respuestas llevan los 4 encabezados de seguridad, también las de error.
+func TestEncabezadosDeSeguridad(t *testing.T) {
+	e := nuevoEntorno(t)
+	esperados := map[string]string{
+		"X-Content-Type-Options": "nosniff",
+		"Cache-Control":          "no-store",
+		"X-Frame-Options":        "DENY",
+		"Referrer-Policy":        "no-referrer",
+	}
+	casos := []struct {
+		nombre, token string
+		estado        int
+	}{
+		{"con token", tokenAlbaSolicitante, http.StatusOK},
+		{"sin token", "", http.StatusUnauthorized},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			r := e.pedir(t, http.MethodGet, "/solicitudes", c.token, "")
+			esperarEstado(t, r, c.estado)
+			for encabezado, valor := range esperados {
+				if obtenido := r.encabezados.Get(encabezado); obtenido != valor {
+					t.Errorf("%s = %q, se esperaba %q", encabezado, obtenido, valor)
+				}
+			}
+		})
 	}
 }
 

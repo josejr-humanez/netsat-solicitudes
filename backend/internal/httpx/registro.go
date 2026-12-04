@@ -38,7 +38,8 @@ func AnotarUsuario(ctx context.Context, usuarioID, empresaID string) {
 	}
 }
 
-// RegistrarPeticiones es el middleware más externo. Por cada petición:
+// RegistrarPeticiones es el middleware más interno (el orden está en
+// app/rutas.go). Por cada petición:
 //  1. genera un request_id y lo devuelve en el encabezado X-Request-Id;
 //  2. deja pasar la petición al resto de la aplicación;
 //  3. al terminar, escribe UNA línea de log solo con datos no sensibles.

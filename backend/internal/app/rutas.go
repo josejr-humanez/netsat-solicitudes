@@ -12,8 +12,11 @@ import (
 	"github.com/josejr-humanez/netsat-solicitudes/backend/internal/solicitudes"
 )
 
-// NuevoHandler arma la aplicación sobre una base de datos ya abierta y
-// envuelve todo con el middleware de registro (request_id + una línea de log).
+// NuevoHandler arma la aplicación sobre una base de datos ya abierta y la
+// envuelve con tres middlewares, de afuera hacia adentro:
+//  1. RecuperarPanicos: un panic se convierte en 500 JSON (el más externo).
+//  2. EncabezadosSeguridad: nosniff, no-store, DENY y no-referrer en toda respuesta.
+//  3. RegistrarPeticiones: request_id + una línea de log por petición.
 //
 // Cada ruta se registra dos veces:
 //   - "GET /health" -> el handler real.
@@ -65,7 +68,7 @@ func NuevoHandler(conexion *sql.DB) http.Handler {
 	// Cualquier otra ruta.
 	mux.HandleFunc("/", httpx.NoEncontrado)
 
-	return httpx.RegistrarPeticiones(mux)
+	return httpx.RecuperarPanicos(httpx.EncabezadosSeguridad(httpx.RegistrarPeticiones(mux)))
 }
 
 // manejarSalud responde si el proceso está vivo. Es pública y no toca la BD.

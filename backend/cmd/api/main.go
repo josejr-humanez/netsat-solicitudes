@@ -70,6 +70,10 @@ func ejecutar() error {
 		WriteTimeout: 15 * time.Second,
 		// Tiempo que una conexión keep-alive puede quedar inactiva.
 		IdleTimeout: 60 * time.Second,
+		// Errores internos de net/http (TLS, conexiones rotas, WriteHeader
+		// repetido...): por defecto salen en texto plano; así salen en JSON
+		// con el mismo logger de la aplicación (el que configuró SetDefault).
+		ErrorLog: slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 	}
 
 	// ctx se cancela cuando llega Ctrl+C (os.Interrupt) o SIGTERM
