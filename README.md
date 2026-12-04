@@ -66,11 +66,12 @@ npm run dev          # abre http://localhost:5173
 - **Ingreso:** se pega el token de un usuario de demostración (`backend/.env.example`). La app lo valida con `GET /yo`.
 - **Solicitante:** crea solicitudes y ve la lista (con filtro por estado y paginación) y el detalle con historial.
 - **Aprobador:** además ve los botones **Aprobar** y **Rechazar** (con justificación) en las solicitudes `PENDIENTE`.
-- **Errores:** un título claro según el tipo (por ejemplo "No tienes permiso para esta acción" o "Revisa los datos"),
-  los detalles que envía el backend en forma de lista y el `request_id` como **código de soporte**.
-- **Decisiones:** aprobar o rechazar pide confirmación, porque la decisión es definitiva. Los avisos de éxito aparecen unos segundos.
-- **Celular:** la tabla se muestra como tarjetas, los botones tienen tamaño cómodo para tocar y, al elegir una solicitud,
-  la vista baja hasta su detalle.
+- **Errores:** los de validación aparecen **debajo de cada campo** (por ejemplo "El título debe tener entre 3 y 120 caracteres").
+  Los demás se muestran en un recuadro con un título claro ("No tienes permiso para hacer esto") y el `request_id` como **código de soporte**.
+- **Decisiones:** aprobar o rechazar abre un **diálogo propio** con el resumen de la solicitud, porque la decisión es definitiva.
+  Al rechazar pide el motivo; al aprobar, un comentario opcional. Los avisos de éxito aparecen unos segundos.
+- **Celular:** las solicitudes se ven como tarjetas, los diálogos suben desde abajo y, al tocar una solicitud,
+  su detalle ocupa la pantalla con un botón **Volver a la lista**.
 
 Ocultar botones según el rol es solo comodidad: **la autorización la aplica el backend** (un solicitante que llame la API directamente recibe 403).
 Vite reenvía (proxy) `/yo` y `/solicitudes` al puerto 8080, así que el backend no necesita CORS.

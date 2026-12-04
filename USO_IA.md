@@ -83,6 +83,17 @@ La documentación OpenAPI se verificó igual: se comparó contra 28 respuestas r
   - **en tamaño celular**, la vista bajaba hasta el detalle *antes* de que cargaran sus datos. La página todavía no era lo bastante alta y el desplazamiento quedaba corto. Se corrigió esperando a que termine la carga.
 
   Después pedí mejorar los mensajes de error, el diseño para celular y la experiencia de uso. Los mensajes del backend pasaron a español claro (`El título debe tener...`, `1.000.000.000`) sin cambiar el formato JSON, y el frontend los presenta con un título según el tipo de error.
+
+  **Al probar la interfaz yo mismo, no me convenció.** La confirmación usaba el cuadro nativo del navegador (`window.confirm`, que muestra "localhost dice..." y no se puede diseñar) y el aspecto general era muy básico. Pedí rediseñarla:
+  - diálogos propios con el resumen de la solicitud;
+  - errores debajo de cada campo;
+  - pestañas para filtrar;
+  - el historial como línea de tiempo;
+  - en celular, el detalle a pantalla completa con un botón "Volver", que reemplazó el desplazamiento automático.
+
+  El rediseño se verificó de nuevo con el recorrido en Chrome, en escritorio y en celular.
+
+  **En una segunda revisión rechacé el estilo** de la pantalla de ingreso (una portada con íconos y adornos) por verse genérico. Elegí un ingreso minimal, solo con tipografía, y dejar únicamente los íconos funcionales: cerrar y paginación.
   Al elegir dependencias, se fijó TypeScript 6.0 en vez de 7.0 porque la versión 7 cambia la API que usa `vue-tsc`.
 
 ## Límites y cuidados
