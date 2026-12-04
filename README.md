@@ -169,7 +169,7 @@ go test ./tests/ -run Aislamiento -v       # solo una
 
 Las pruebas no necesitan `.env` ni el servidor corriendo. Cada una arma la aplicación real (`app.NuevoHandler`)
 sobre **su propia base de datos temporal** y le hace peticiones con `net/http/httptest`.
-Son 16 pruebas con más de 45 sub-pruebas:
+Son 18 pruebas con 50 sub-pruebas:
 
 | Tema | Pruebas |
 |---|---|
@@ -178,7 +178,8 @@ Son 16 pruebas con más de 45 sub-pruebas:
 | Decisiones | `TestSegundaDecisionRechazada`, `TestDecisionesConcurrentes` (20 a la vez: gana 1, 19 reciben 409) |
 | Identidad y rol | `TestSinIdentidadValida` (25 combinaciones → 401), `TestSolicitanteNoPuedeDecidir`, `TestAprobadorNoPuedeCrear` |
 | Aislamiento | `TestAislamientoEntreEmpresas` (id ajeno → 404), `TestXCompanyIdAjeno` (→ 403) |
-| Logs y errores | `TestLogsSinDatosSensibles` (sin tokens ni contenido), `TestError500NoExponeDetalles` |
+| Logs y errores | `TestLogsSinDatosSensibles` (sin tokens ni contenido), `TestError500NoExponeDetalles`, `TestPanicResponde500Generico` (un *panic* → 500 genérico; el stack solo en el log) |
+| Encabezados | `TestEncabezadosDeSeguridad` (los 4 encabezados de seguridad, también en respuestas de error) |
 | Persistencia | `TestPersistenciaAlReiniciar` (cierra y reabre la misma base) |
 | Documentación | `TestDocumentacionPublica` |
 
@@ -200,7 +201,8 @@ backend/
     db/                    conexión SQLite, schema.sql y semilla.sql (go:embed)
     auth/                  token -> usuario; middlewares de identidad y de rol
     solicitudes/           modelo, repositorio (SQL), servicio (reglas), handler (HTTP)
-    httpx/                 errores JSON uniformes, request_id, log por petición, lectura de JSON
+    httpx/                 errores JSON uniformes, request_id, log por petición, lectura de JSON,
+                           recuperación de panic y encabezados de seguridad
     app/                   arma rutas y capas (la usan main.go y las pruebas)
   tests/                   pruebas de punta a punta
 frontend/                  (opcional) Vue 3 + Vite + TypeScript
@@ -222,14 +224,31 @@ Capas: **handler** (HTTP) → **servicio** (reglas de negocio) → **repositorio
   Además, un índice único parcial impide dos decisiones por solicitud aunque el código fallara.
 - **Logs:** una línea JSON por petición (`request_id`, método, ruta, estado, duración, usuario, empresa). Nunca encabezados, tokens ni cuerpos.
 - **Errores 500:** mensaje genérico + `request_id` al cliente; el detalle queda solo en el log.
+- **Recuperación de *panic*:** el middleware más externo (`RecuperarPanicos`) convierte cualquier *panic* en un 500 con el formato único
+  y el `request_id`; el valor del panic y el stack quedan solo en el log. Los errores internos de `net/http` también salen en JSON (`ErrorLog`).
+- **Encabezados de seguridad en toda respuesta**, incluidos los errores:
+  - `X-Content-Type-Options: nosniff`: el navegador no "adivina" el tipo de contenido;
+  - `Cache-Control: no-store`: las respuestas con datos de una empresa no se guardan en caché;
+  - `X-Frame-Options: DENY`: ninguna página puede mostrar la API dentro de un iframe (clickjacking);
+  - `Referrer-Policy: no-referrer`: no se envía la URL de origen a otros sitios.
 - **Tokens:** hash SHA-256 en la base de datos; los valores de demo solo en `.env` / `.env.example`.
 
 Detalle y justificación: [`DECISIONES.md`](DECISIONES.md).
 
 ## Tiempo invertido
 
-**[CONFIRMAR]** Según los commits: del 2026-12-03 12:17 (nota de decisiones) a ~16:50 (frontend), unas **4 horas y 30 minutos**
-en total, incluidas la preparación (Fase 0), la implementación por fases, la verificación, la documentación y el frontend.
+Medido con las horas de los commits:
+
+| Etapa | Fecha y hora | Duración |
+|---|---|---|
+| Nota inicial de decisiones y Fase 0 (plan) | 03/12, 12:17 – 12:41 | 24 min |
+| Backend, pruebas y documentación (fases 1–7) | 03/12, 12:41 – 16:29 | 3 h 48 min |
+| **Total del núcleo obligatorio** | 03/12, 12:17 – 16:29 | **4 h 12 min** |
+
+**Frontend opcional y ajustes de cierre:** no se cronometraron (commits del 04/12 a las 00:44 y desde las 11:52), en otra sesión.
+
+El núcleo obligatorio (API, pruebas y documentación) quedó **dentro del límite de tiempo** de la prueba.
+El frontend fue un extra opcional, hecho después.
 
 ## Alcance y pendientes
 
@@ -243,7 +262,6 @@ persistencia en SQLite, OpenAPI con Swagger UI, pruebas automatizadas y un front
   en desarrollo corre con Vite.
 - **Retención de logs (30 días):** la aplicación escribe a la salida estándar; la retención la aplica la plataforma de logs (por confirmar con NetSat).
 - **Edición o cancelación** de solicitudes `PENDIENTE`, y **usuarios multiempresa** (`X-Company-Id` ya queda preparado).
-- **Migraciones versionadas** del esquema (hoy `CREATE TABLE IF NOT EXISTS`), Docker, límite de peticiones (*rate limiting*)
-  y un middleware que convierta un *panic* en un 500 JSON (hoy `net/http` corta esa conexión sin exponer detalles).
+- **Migraciones versionadas** del esquema (hoy `CREATE TABLE IF NOT EXISTS`), Docker y límite de peticiones (*rate limiting*).
 - **`go test -race`** no se ejecutó: en Windows requiere CGO y un compilador de C. La concurrencia sí está probada por resultado.
 - **Reportes y notificaciones** quedan fuera de esta versión (ver N4 en `DECISIONES.md`).

@@ -64,7 +64,7 @@ Si no recibo respuesta, implemento las suposiciones indicadas entre paréntesis 
 ## 4. Decisiones finales (implementación)
 
 **Estado:** implementado y verificado con pruebas automatizadas (`cd backend && go test ./...`).
-**[CONFIRMAR]** Indicar si NetSat respondió la nota inicial. Si no hubo respuesta, se aplicaron las suposiciones de la sección 3, como se anunció.
+**Nota inicial enviada a NetSat:** no se envió. Por lo tanto no hubo respuesta y se aplicaron las suposiciones de la sección 3.
 
 ### 4.1 Cómo quedaron N1–N4
 
@@ -114,6 +114,25 @@ Si no recibo respuesta, implemento las suposiciones indicadas entre paréntesis 
 - **`internal/app`:** arma rutas y capas en un solo lugar, compartido por `main.go` y las pruebas.
 - **Documentación:** OpenAPI 3.0.3 embebido en el ejecutable (`/openapi.yaml`) y Swagger UI en `/docs`, cargado desde un CDN con versión fija, sin dependencias de Go.
   Se verificó que el servidor responde exactamente lo documentado: 28 casos, 0 diferencias.
+
+**Cierre de seguridad**
+- **Recuperación de *panic*:** `httpx.RecuperarPanicos` es el middleware más externo. Con `defer` + `recover()` convierte un *panic*
+  en un `500` con el formato único y el `request_id`. El valor del panic y el stack (`debug.Stack()`) quedan solo en el log.
+  Sin él, `net/http` corta la conexión y el cliente no recibe respuesta ni `request_id`. Prueba: `TestPanicResponde500Generico`.
+- **`ErrorLog` en JSON:** los errores internos de `net/http` (por ejemplo, conexiones cortadas) salen con el mismo logger JSON
+  (`slog.NewLogLogger`), no en texto plano.
+- **Cuatro encabezados en toda respuesta**, incluidos los errores:
+  - `X-Content-Type-Options: nosniff`: el navegador usa el `Content-Type` enviado, sin adivinar;
+  - `Cache-Control: no-store`: los datos de cada empresa no quedan en cachés;
+  - `X-Frame-Options: DENY`: evita el *clickjacking*;
+  - `Referrer-Policy: no-referrer`: no se envía la URL de origen a otros sitios.
+
+  Se verificó en Chrome que Swagger UI (`/docs`) sigue funcionando con los cuatro, incluido "Try it out". Prueba: `TestEncabezadosDeSeguridad`.
+- **Sin `Content-Security-Policy`:** una CSP estricta rompería Swagger UI, porque `/docs` usa un `<script>` en línea y carga sus archivos desde unpkg.
+  Para agregarla habría que servir Swagger UI desde el propio servidor, con el script en un archivo aparte.
+- **Tokens de demostración en `.env.example`:** son ficticios y solo sirven en el entorno local. Están en el repositorio para que los evaluadores
+  puedan ejecutar el proyecto sin pedir credenciales, y en la base de datos se guarda solo su hash.
+  En producción: proveedor de identidad (OIDC), tokens firmados con vencimiento y secretos en un gestor de secretos, nunca en el repositorio.
 
 ### 4.4 Riesgos conocidos y siguientes pasos
 

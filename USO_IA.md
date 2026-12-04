@@ -2,8 +2,10 @@
 
 ## Herramienta
 
-- **Claude Code** (modelo Claude Opus 5.5), dentro de VS Code, para implementar, verificar y documentar las fases 1 a 7.
-- **[CONFIRMAR]** Otras herramientas usadas antes de la implementación (por ejemplo, para redactar `DECISIONES.md` o `PLAN.md`), si las hubo.
+- **Claude Code** (modelo Claude Opus 5.5), dentro de VS Code, para implementar, verificar y documentar las fases 1 a 8 y los ajustes de cierre.
+- **Claude (chat en claude.ai):** para analizar el enunciado, discutir los riesgos de N1–N4, redactar el borrador de `DECISIONES.md`, `PLAN.md`
+  y `CLAUDE.md`, hacer un prototipo visual y revisar el proyecto antes de entregar. Revisé cada propuesta, ajusté lo que no compartía
+  y adopté las decisiones antes de implementar.
 
 ## Cómo la usé
 
@@ -99,6 +101,7 @@ La documentación OpenAPI se verificó igual: se comparó contra 28 respuestas r
 ## Límites y cuidados
 
 - No compartí secretos reales con la herramienta: los tokens son de demostración y `.env` no se sube a Git.
-- Las reglas de seguridad vinieron de mi análisis (`DECISIONES.md`) y de `CLAUDE.md`. La IA las implementó y las verificó, pero no las definió.
+- Las reglas de seguridad salieron del análisis que hice con Claude (chat) y quedaron escritas en `DECISIONES.md` y `CLAUDE.md` antes de programar.
+  Claude Code las implementó y verificó; yo revisé y adopté el resultado.
 - Lo que **no** se verificó: `go test -race`, que en Windows requiere CGO. Está registrado como pendiente.
-- **[CONFIRMAR]** Revisé y entiendo cada archivo; puedo explicar cualquier línea en la sustentación.
+- Revisé y entiendo cada archivo; puedo explicar cualquier línea en la sustentación.

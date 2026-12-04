@@ -9,7 +9,7 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 - [x] Nota inicial de decisiones (DECISIONES.md) — N1 a N4, decisiones técnicas, dudas
 - [x] Repositorio local y en GitHub, .gitignore, .gitattributes
 - [x] CLAUDE.md con contexto y reglas para Claude Code
-- [ ] Enviar la nota inicial a NetSat
+- [x] Nota inicial a NetSat: **no se envió**; se aplicaron las suposiciones de la sección 3 de DECISIONES.md
 
 ## Fase 1 — Esqueleto del servidor ✅
 - [x] Módulo Go en `backend/`
@@ -59,13 +59,13 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 
 **Verificación:** `go test ./...` en verde.
 
-## Fase 7 — Documentación y entrega
+## Fase 7 — Documentación y entrega ✅
 - [x] `openapi.yaml` + `/docs`
 - [x] README: requisitos, ejecución, pruebas, ejemplos, tiempo invertido, alcance y pendientes
 - [x] DECISIONES.md: sección de decisiones finales
 - [x] USO_IA.md completo con un ejemplo concreto
 - [x] Revisión final: ningún secreto en el repo, `gofmt`, `go vet`
-- [ ] Completar los campos **[CONFIRMAR]** de README.md, DECISIONES.md y USO_IA.md (tiempo invertido, respuesta de NetSat, herramientas previas)
+- [x] Completar los campos pendientes de README.md, DECISIONES.md y USO_IA.md (tiempo invertido, nota a NetSat, herramientas previas)
 
 ## Fase 8 — Frontend (opcional, solo si sobra tiempo) ✅
 - [x] Vue 3 + Vite + TypeScript consumiendo la API real
@@ -75,4 +75,6 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 ## Registro de tiempo
 | Fecha | Inicio | Fin | Fases |
 |---|---|---|---|
-| | | | |
+| 03/12 | 12:17 | 12:41 | Nota inicial de decisiones y Fase 0 |
+| 03/12 | 12:41 | 16:29 | Fases 1–7 (núcleo obligatorio: 4 h 12 min en total) |
+| 04/12 | — | — | Fase 8 (frontend opcional) y ajustes de cierre, en otra sesión, sin cronometrar |
