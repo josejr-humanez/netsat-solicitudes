@@ -60,12 +60,12 @@ func EscribirError(w http.ResponseWriter, r *http.Request, estado int, codigo, m
 func ErrorInterno(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("error interno", "request_id", RequestID(r.Context()), "error", err)
 	EscribirError(w, r, http.StatusInternalServerError, CodigoErrorInterno,
-		"ocurrió un error interno; si persiste, reporta el request_id a soporte")
+		"Ocurrió un error interno. Si persiste, reporta el request_id a soporte")
 }
 
 // NoEncontrado responde 404 para rutas que no existen.
 func NoEncontrado(w http.ResponseWriter, r *http.Request) {
-	EscribirError(w, r, http.StatusNotFound, CodigoNoEncontrado, "la ruta no existe")
+	EscribirError(w, r, http.StatusNotFound, CodigoNoEncontrado, "La ruta no existe")
 }
 
 // MetodoNoPermitido devuelve un handler que responde 405 e indica en el
@@ -74,6 +74,6 @@ func MetodoNoPermitido(permitidos string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", permitidos)
 		EscribirError(w, r, http.StatusMethodNotAllowed, CodigoMetodoNoPermitido,
-			"método no permitido en esta ruta")
+			"Método no permitido en esta ruta")
 	}
 }

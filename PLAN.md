@@ -67,8 +67,8 @@ Criterio de "fase terminada": todas sus tareas marcadas y su verificación pasa.
 - [x] Revisión final: ningún secreto en el repo, `gofmt`, `go vet`
 - [ ] Completar los campos **[CONFIRMAR]** de README.md, DECISIONES.md y USO_IA.md (tiempo invertido, respuesta de NetSat, herramientas previas)
 
-## Fase 8 — Frontend (opcional, solo si sobra tiempo)
-- [ ] Vue 3 + Vite + TypeScript consumiendo la API real
+## Fase 8 — Frontend (opcional, solo si sobra tiempo) ✅
+- [x] Vue 3 + Vite + TypeScript consumiendo la API real
 
 ---
 

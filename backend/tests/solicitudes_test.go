@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -93,7 +94,11 @@ func TestMontoInvalido(t *testing.T) {
 		t.Run(c.nombre, func(t *testing.T) {
 			cuerpo := `{"titulo":"Mouse","descripcion":"Inalámbrico","monto":` + c.monto + `}`
 			r := e.pedir(t, http.MethodPost, "/solicitudes", tokenAlbaSolicitante, cuerpo)
-			esperarError(t, r, c.estado, c.codigo)
+			err := esperarError(t, r, c.estado, c.codigo)
+			// El mensaje de la regla muestra el tope como se lee en pesos.
+			if c.estado == http.StatusUnprocessableEntity && !strings.Contains(err.Error.Message, "1.000.000.000") {
+				t.Errorf("el mensaje no muestra el tope legible: %q", err.Error.Message)
+			}
 		})
 	}
 

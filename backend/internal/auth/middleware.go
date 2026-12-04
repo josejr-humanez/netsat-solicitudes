@@ -18,13 +18,13 @@ func MiddlewareIdentidad(servicio *Servicio, siguiente http.Handler) http.Handle
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := extraerTokenBearer(r.Header.Get("Authorization"))
 		if !ok {
-			responderNoAutenticado(w, r, "falta el encabezado Authorization con el formato: Bearer TOKEN")
+			responderNoAutenticado(w, r, "Falta el encabezado Authorization con el formato: Bearer TOKEN")
 			return
 		}
 
 		usuario, err := servicio.Autenticar(r.Context(), token)
 		if errors.Is(err, ErrTokenInvalido) {
-			responderNoAutenticado(w, r, "token inválido")
+			responderNoAutenticado(w, r, "El token no es válido")
 			return
 		}
 		if err != nil {
@@ -66,7 +66,7 @@ func RequiereRol(rol string, siguiente http.Handler) http.Handler {
 		}
 		if usuario.Rol != rol {
 			httpx.EscribirError(w, r, http.StatusForbidden, httpx.CodigoProhibido,
-				"esta acción requiere el rol "+rol)
+				"Esta acción requiere el rol "+rol)
 			return
 		}
 		siguiente.ServeHTTP(w, r)

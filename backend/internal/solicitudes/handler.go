@@ -92,13 +92,13 @@ func (h *Handler) Listar(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if valor := consulta.Get("limit"); valor != "" {
 		if filtro.Limite, err = strconv.Atoi(valor); err != nil {
-			httpx.EscribirError(w, r, http.StatusBadRequest, httpx.CodigoPeticionInvalida, "limit debe ser un número entero")
+			httpx.EscribirError(w, r, http.StatusBadRequest, httpx.CodigoPeticionInvalida, "El parámetro limit debe ser un número entero")
 			return
 		}
 	}
 	if valor := consulta.Get("offset"); valor != "" {
 		if filtro.Desde, err = strconv.Atoi(valor); err != nil {
-			httpx.EscribirError(w, r, http.StatusBadRequest, httpx.CodigoPeticionInvalida, "offset debe ser un número entero")
+			httpx.EscribirError(w, r, http.StatusBadRequest, httpx.CodigoPeticionInvalida, "El parámetro offset debe ser un número entero")
 			return
 		}
 	}
@@ -130,11 +130,11 @@ func responderError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	case errors.Is(err, ErrNoEncontrada):
 		// Mismo mensaje si no existe o si es de otra empresa: no se revela nada.
-		httpx.EscribirError(w, r, http.StatusNotFound, httpx.CodigoNoEncontrado, "la solicitud no existe")
+		httpx.EscribirError(w, r, http.StatusNotFound, httpx.CodigoNoEncontrado, "La solicitud no existe")
 		return
 	case errors.Is(err, ErrYaDecidida):
 		httpx.EscribirError(w, r, http.StatusConflict, httpx.CodigoConflicto,
-			"la solicitud ya fue decidida; solo se puede decidir una solicitud PENDIENTE")
+			"La solicitud ya fue decidida: solo se puede decidir una solicitud PENDIENTE")
 		return
 	}
 	// Cualquier otro error es inesperado: detalle al log, mensaje genérico al cliente.

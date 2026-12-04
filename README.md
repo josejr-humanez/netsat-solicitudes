@@ -5,6 +5,7 @@ Hay dos roles: **SOLICITANTE** (crea) y **APROBADOR** (aprueba o rechaza). Cada 
 
 - **Stack:** Go con `net/http` de la librería estándar, SQLite (`modernc.org/sqlite`, sin CGO), `log/slog`, `google/uuid`.
 - **Documentación interactiva:** `http://localhost:8080/docs` (OpenAPI en [`backend/openapi.yaml`](backend/openapi.yaml)).
+- **Frontend (opcional):** Vue 3 + Vite + TypeScript en [`frontend/`](frontend/), consume la API real.
 - **Decisiones:** [`DECISIONES.md`](DECISIONES.md) · **Uso de IA:** [`USO_IA.md`](USO_IA.md) · **Plan por fases:** [`PLAN.md`](PLAN.md)
 
 ---
@@ -15,6 +16,7 @@ Hay dos roles: **SOLICITANTE** (crea) y **APROBADOR** (aprueba o rechaza). Cada 
   Si tienes Go 1.21 o más nuevo y conexión a internet, Go descarga automáticamente la versión necesaria la primera vez.
 - No requiere CGO, ni instalar SQLite, ni Docker. La base de datos es un archivo que se crea solo.
 - `curl` (opcional) para los ejemplos.
+- **Solo para el frontend (opcional):** Node.js 20.19+ o 22.12+ con npm.
 
 ## Ejecución
 
@@ -50,6 +52,31 @@ El servidor lee `.env` al arrancar. Una variable que ya exista en el entorno tie
 | `brisa-aprobador` | brisa | APROBADOR | `TOKEN_BRISA_APROBADOR` |
 
 En la base de datos solo se guarda el **hash SHA-256** de cada token, nunca el token.
+
+### Frontend (opcional)
+
+Con el backend corriendo en el puerto 8080, en otra terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev          # abre http://localhost:5173
+```
+
+- **Ingreso:** se pega el token de un usuario de demostración (`backend/.env.example`). La app lo valida con `GET /yo`.
+- **Solicitante:** crea solicitudes y ve la lista (con filtro por estado y paginación) y el detalle con historial.
+- **Aprobador:** además ve los botones **Aprobar** y **Rechazar** (con justificación) en las solicitudes `PENDIENTE`.
+- **Errores:** un título claro según el tipo (por ejemplo "No tienes permiso para esta acción" o "Revisa los datos"),
+  los detalles que envía el backend en forma de lista y el `request_id` como **código de soporte**.
+- **Decisiones:** aprobar o rechazar pide confirmación, porque la decisión es definitiva. Los avisos de éxito aparecen unos segundos.
+- **Celular:** la tabla se muestra como tarjetas, los botones tienen tamaño cómodo para tocar y, al elegir una solicitud,
+  la vista baja hasta su detalle.
+
+Ocultar botones según el rol es solo comodidad: **la autorización la aplica el backend** (un solicitante que llame la API directamente recibe 403).
+Vite reenvía (proxy) `/yo` y `/solicitudes` al puerto 8080, así que el backend no necesita CORS.
+El token se guarda en `sessionStorage`: sobrevive a recargar la página y se borra al cerrar la pestaña.
+
+`npm run build` revisa los tipos (`vue-tsc`) y compila a `frontend/dist`; `npm run preview` sirve esa versión en `http://localhost:4173`.
 
 ## Endpoints
 
@@ -175,6 +202,12 @@ backend/
     httpx/                 errores JSON uniformes, request_id, log por petición, lectura de JSON
     app/                   arma rutas y capas (la usan main.go y las pruebas)
   tests/                   pruebas de punta a punta
+frontend/                  (opcional) Vue 3 + Vite + TypeScript
+  src/api.ts               cliente de la API (token, errores con request_id)
+  src/tipos.ts             tipos que reflejan las respuestas de la API
+  src/App.vue              pantalla principal: ingreso, lista, creación y detalle
+  src/components/          Ingreso, ListaSolicitudes, NuevaSolicitud, DetalleSolicitud, ...
+  vite.config.ts           proxy de /yo y /solicitudes hacia el backend
 ```
 
 Capas: **handler** (HTTP) → **servicio** (reglas de negocio) → **repositorio** (SQL). Ninguna capa se salta a otra.
@@ -194,18 +227,19 @@ Detalle y justificación: [`DECISIONES.md`](DECISIONES.md).
 
 ## Tiempo invertido
 
-**[CONFIRMAR]** Según los commits: del 2026-12-03 12:17 (nota de decisiones) a ~16:30 (documentación), unas **4 horas y 15 minutos**
-en total, incluidas la preparación (Fase 0), la implementación por fases, la verificación y la documentación.
+**[CONFIRMAR]** Según los commits: del 2026-12-03 12:17 (nota de decisiones) a ~16:50 (frontend), unas **4 horas y 30 minutos**
+en total, incluidas la preparación (Fase 0), la implementación por fases, la verificación, la documentación y el frontend.
 
 ## Alcance y pendientes
 
 **Incluido:** las 5 operaciones (crear, listar con filtro y paginación, detalle con historial, aprobar y rechazar),
 aislamiento entre empresas, autorización por rol, decisiones concurrentes seguras, errores uniformes, logs sin datos sensibles,
-persistencia en SQLite, OpenAPI con Swagger UI y pruebas automatizadas.
+persistencia en SQLite, OpenAPI con Swagger UI, pruebas automatizadas y un frontend opcional que consume la API real.
 
 **No incluido / siguientes pasos:**
 - **Identidad real:** proveedor OIDC con tokens firmados, vencimiento y rotación. Hoy son 4 tokens fijos de demostración.
-- **Frontend** (Vue 3 + Vite + TypeScript): fase opcional, no realizada.
+- **Frontend:** no tiene pruebas automatizadas propias (se verificó recorriéndolo en Chrome). Tampoco se sirve desde el ejecutable de Go:
+  en desarrollo corre con Vite.
 - **Retención de logs (30 días):** la aplicación escribe a la salida estándar; la retención la aplica la plataforma de logs (por confirmar con NetSat).
 - **Edición o cancelación** de solicitudes `PENDIENTE`, y **usuarios multiempresa** (`X-Company-Id` ya queda preparado).
 - **Migraciones versionadas** del esquema (hoy `CREATE TABLE IF NOT EXISTS`), Docker, límite de peticiones (*rate limiting*)

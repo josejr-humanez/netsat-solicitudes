@@ -32,19 +32,19 @@ func LeerJSON(w http.ResponseWriter, r *http.Request, destino any) error {
 	var errTamano *http.MaxBytesError
 	switch {
 	case errors.Is(err, io.EOF):
-		return errors.New("el cuerpo está vacío; se esperaba un objeto JSON")
+		return errors.New("El cuerpo está vacío: se esperaba un objeto JSON")
 	case errors.As(err, &errSintaxis), errors.Is(err, io.ErrUnexpectedEOF):
-		return errors.New("el cuerpo no es un JSON válido")
+		return errors.New("El cuerpo no es un JSON válido")
 	case errors.As(err, &errTipo) && errTipo.Field == "":
-		return errors.New("se esperaba un objeto JSON")
+		return errors.New("Se esperaba un objeto JSON")
 	case errors.As(err, &errTipo):
-		return fmt.Errorf("el campo %q tiene un tipo de dato inválido", errTipo.Field)
+		return fmt.Errorf("El campo %q tiene un tipo de dato inválido", errTipo.Field)
 	case errors.As(err, &errTamano):
-		return fmt.Errorf("el cuerpo supera el máximo de %d KB", tamanoMaximoCuerpo>>10)
+		return fmt.Errorf("El cuerpo supera el máximo de %d KB", tamanoMaximoCuerpo>>10)
 	case strings.HasPrefix(err.Error(), "json: unknown field "):
 		// Go no tiene un tipo de error propio para esto; solo el texto.
-		return fmt.Errorf("campo no permitido: %s", strings.TrimPrefix(err.Error(), "json: unknown field "))
+		return fmt.Errorf("El campo %s no está permitido", strings.TrimPrefix(err.Error(), "json: unknown field "))
 	default:
-		return errors.New("el cuerpo no es un JSON válido")
+		return errors.New("El cuerpo no es un JSON válido")
 	}
 }

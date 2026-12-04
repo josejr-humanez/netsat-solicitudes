@@ -70,6 +70,20 @@ La documentación OpenAPI se verificó igual: se comparó contra 28 respuestas r
   - el log: sin tokens, sin `Authorization`, sin cuerpos.
 - **Concurrencia:** 10 y 20 decisiones simultáneas sobre la misma solicitud. Siempre ganó exactamente una y no se duplicó el historial.
 - **Pruebas automatizadas** (`go test ./...`), repetidas varias veces seguidas para descartar resultados por azar.
+- **Frontend:** se recorrió completo en Chrome sin ventana (con `chromedp`, una herramienta externa al proyecto) y se revisaron capturas de pantalla:
+  - ingreso con un token inválido y luego con uno válido;
+  - creación con tildes y con datos inválidos;
+  - el solicitante no ve los botones de decisión;
+  - el aprobador rechaza con y sin justificación;
+  - el filtro por estado;
+  - Brisa no ve nada de Alba.
+
+  Con ese recorrido se encontraron y corrigieron dos problemas:
+  - un detalle visual: una ruta que se partía a la mitad;
+  - **en tamaño celular**, la vista bajaba hasta el detalle *antes* de que cargaran sus datos. La página todavía no era lo bastante alta y el desplazamiento quedaba corto. Se corrigió esperando a que termine la carga.
+
+  Después pedí mejorar los mensajes de error, el diseño para celular y la experiencia de uso. Los mensajes del backend pasaron a español claro (`El título debe tener...`, `1.000.000.000`) sin cambiar el formato JSON, y el frontend los presenta con un título según el tipo de error.
+  Al elegir dependencias, se fijó TypeScript 6.0 en vez de 7.0 porque la versión 7 cambia la API que usa `vue-tsc`.
 
 ## Límites y cuidados
 

@@ -3,6 +3,7 @@ package solicitudes
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,15 +35,15 @@ func (s *Servicio) Crear(ctx context.Context, usuario auth.Usuario, datos DatosN
 	var problemas []string
 	if n := utf8.RuneCountInString(titulo); n < TituloMin || n > TituloMax {
 		problemas = append(problemas,
-			fmt.Sprintf("titulo debe tener entre %d y %d caracteres", TituloMin, TituloMax))
+			fmt.Sprintf("El título debe tener entre %d y %d caracteres", TituloMin, TituloMax))
 	}
 	if n := utf8.RuneCountInString(descripcion); n < DescripcionMin || n > DescripcionMax {
 		problemas = append(problemas,
-			fmt.Sprintf("descripcion debe tener entre %d y %d caracteres", DescripcionMin, DescripcionMax))
+			fmt.Sprintf("La descripción debe tener entre %d y %d caracteres", DescripcionMin, DescripcionMax))
 	}
 	if datos.Monto <= 0 || datos.Monto > MontoMaximo {
 		problemas = append(problemas,
-			fmt.Sprintf("monto debe ser mayor que 0 y menor o igual a %d", MontoMaximo))
+			fmt.Sprintf("El monto debe ser mayor que 0 y como máximo %s", conPuntosDeMiles(MontoMaximo)))
 	}
 	if len(problemas) > 0 {
 		return Solicitud{}, &ErrorValidacion{Problemas: problemas}
@@ -71,13 +72,13 @@ func (s *Servicio) Crear(ctx context.Context, usuario auth.Usuario, datos DatosN
 func (s *Servicio) Listar(ctx context.Context, usuario auth.Usuario, filtro Filtro) (Pagina, error) {
 	var problemas []string
 	if filtro.Estado != "" && !estadoValido(filtro.Estado) {
-		problemas = append(problemas, "estado debe ser PENDIENTE, APROBADA o RECHAZADA")
+		problemas = append(problemas, "El estado debe ser PENDIENTE, APROBADA o RECHAZADA")
 	}
 	if filtro.Limite < 1 || filtro.Limite > LimiteMaximo {
-		problemas = append(problemas, fmt.Sprintf("limit debe estar entre 1 y %d", LimiteMaximo))
+		problemas = append(problemas, fmt.Sprintf("El parámetro limit debe estar entre 1 y %d", LimiteMaximo))
 	}
 	if filtro.Desde < 0 {
-		problemas = append(problemas, "offset debe ser mayor o igual a 0")
+		problemas = append(problemas, "El parámetro offset debe ser mayor o igual a 0")
 	}
 	if len(problemas) > 0 {
 		return Pagina{}, &ErrorValidacion{Problemas: problemas}
@@ -92,6 +93,21 @@ func (s *Servicio) Listar(ctx context.Context, usuario auth.Usuario, filtro Filt
 
 func estadoValido(estado string) bool {
 	return estado == EstadoPendiente || estado == EstadoAprobada || estado == EstadoRechazada
+}
+
+// conPuntosDeMiles escribe un número con puntos de miles, como se lee en
+// Colombia: 1000000000 -> "1.000.000.000".
+func conPuntosDeMiles(n int64) string {
+	digitos := strconv.FormatInt(n, 10)
+	var resultado strings.Builder
+	for i, digito := range digitos {
+		// Antes de cada grupo de 3 cifras contadas desde la derecha va un punto.
+		if i > 0 && (len(digitos)-i)%3 == 0 {
+			resultado.WriteByte('.')
+		}
+		resultado.WriteRune(digito)
+	}
+	return resultado.String()
 }
 
 // Obtener devuelve el detalle de una solicitud de la empresa del usuario.
@@ -113,15 +129,15 @@ func (s *Servicio) Decidir(ctx context.Context, usuario auth.Usuario, id string,
 	case DecisionRechazar:
 		nuevoEstado, evento = EstadoRechazada, EventoRechazada
 		if justificacion == "" {
-			problemas = append(problemas, "justificacion es obligatoria al rechazar")
+			problemas = append(problemas, "La justificación es obligatoria al rechazar")
 		}
 	default:
-		problemas = append(problemas, "decision debe ser APROBAR o RECHAZAR")
+		problemas = append(problemas, "La decisión debe ser APROBAR o RECHAZAR")
 	}
 	// Si viene justificación (en cualquiera de los dos casos), debe cumplir el largo.
 	if n := utf8.RuneCountInString(justificacion); justificacion != "" && (n < JustificacionMin || n > JustificacionMax) {
 		problemas = append(problemas,
-			fmt.Sprintf("justificacion debe tener entre %d y %d caracteres", JustificacionMin, JustificacionMax))
+			fmt.Sprintf("La justificación debe tener entre %d y %d caracteres", JustificacionMin, JustificacionMax))
 	}
 	if len(problemas) > 0 {
 		return DetalleSolicitud{}, &ErrorValidacion{Problemas: problemas}
